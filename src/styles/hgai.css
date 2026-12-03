@@ -115,5 +115,6 @@
 .lnd-aibadge__id{position:absolute;right:14px;top:-14px;display:inline-flex;gap:3px;align-items:center;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font:600 9px ui-monospace,Menlo,monospace;animation:aibId 4.5s ease-in-out infinite}
 @keyframes aibFloat{50%{transform:translateY(-4px)}}
 @keyframes aibId{0%,30%{opacity:0;transform:translateY(6px)}45%,85%{opacity:1;transform:none}100%{opacity:0}}
-@media (max-width:600px){.lnd-aibadge{right:50%;transform:translateX(50%);bottom:6px;animation:none}.lnd-aibadge__tx small{display:none}}
+@media (max-width:640px){.lnd-aibadge__tx{display:none}.lnd-aibadge{padding:4px;gap:0;right:8px;bottom:8px}}
+@media (max-width:600px){.lnd-aibadge{right:10px;left:auto;bottom:8px;gap:6px;padding:4px 10px 4px 5px;animation:none;box-shadow:0 3px 10px rgba(0,0,0,.12)}.lnd-aibadge__logo{width:20px;height:20px}.lnd-aibadge__tx{font-size:11px}.lnd-aibadge__id{display:none}}
 @media (prefers-reduced-motion:reduce){.lnd-aibadge,.lnd-aibadge__id{animation:none}.lnd-aibadge__id{opacity:1}}

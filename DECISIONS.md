@@ -64,3 +64,48 @@ Format: **Chosen** / Rejected / Why. (Options were compared by an independent re
 - Hero: floating AI Agent badge (.lnd-aibadge) linking to #ai-agents.
 - Verified by a review agent; fixed: step check/spinner states, Ctrl/⌘ hint, reply loop replay, tip timing. Known: text small at 360px (scaled canvas).
 - Landing AI copy humanized: short, English terms (topic, paste, ID, search, collection), no filler lines.
+
+## Round v08.26.34
+- Splash version v08.26.34.
+- Did-you-know: Hijri date from Intl islamic-umalqura in Asia/Dhaka with admin day offset; events stored in site_settings key did_you_know (no table); 12 built-in events, 10 presets (joy/calm/mourning). Calm = no effects (Ashura). Section under hero, top banner once per event per Hijri year (localStorage sm_dyk_seen), splash tint/effects from cache. /events = demo gallery + admin editor; ?dyk=<id> previews.
+- Q&A: slug /qna, Bengali title প্রশ্নোত্তর. Tables in supabase/migrations/20261203_qna.sql (run once); demo rows in supabase/demo_qna.sql. People have a ferka field; answers group by ferka with side-by-side compare. Ratings per visitor (localStorage id). Edit history = previous snapshot per update. Link/button links in rich editor (btn attribute).
+- AI/Export: /book/<key>/full.txt|md|json, meta.json, /bulk.zip (server cap ~4 MB), /qna.txt|json, /qna/index.tsv, /qna/q/<id>.txt|json; documented in llms.txt, SKILL.md, openapi. /export page builds bulk zip in the browser (no size limit). Book page: markdown now carries IDs, new JSON download.
+- Mobile nav: frosted full-height sheet, scroll lock, morphing icon. Hero AI badge minimal on mobile.
+
+### v08.26.34 – verification fixes
+- qna_history: only signed-in admins can read (hidden/deleted text no longer public).
+- Ratings go through `qna_rate()` (security definer); direct table access closed. Re-run `20261203_qna.sql`.
+- Service worker bumped to sm-v3 and new endpoints (full.*, meta.json, bulk.zip, qna*) are never cached.
+- Edit forms (person, event) keyed so switching rows can't write into the wrong record.
+- Ferka chips use an "off" list, so new ferka answers always show.
+- Bulk zip dedupes by book id; answer links absolute; code marks kept.
+- Banner marks "seen" only after it actually shows; CTA uses router Link.
+
+
+### v08.26.34 (2) – conversational QnA
+- QnA is an authored, conversational record, not a public Q&A board: Question → answers by named people → follow-ups asked to a specific answer's person. No side-by-side compare; ferka is a chip on each answer.
+- Follow-ups are real questions (`parent_id`, `parent_answer_id`, `asked_to`). `is_main` decides if they are also listed as main questions; otherwise they show only chained (branch icon). Search still finds them.
+- Composer pre-fills answer meta (designation, ferka, date, medium) from the person and their last answer; every field is editable per answer (`answers.meta`).
+- Topic, tag and person can be created inside the question and answer forms.
+- Sidebar (drawer on mobile) with filter box, counts, most-used/A–Z, show-all, multi-select tags: built for 100+ topics/tags.
+- The rich editor was wrapped in a `<label>`, so clicks forwarded to the first toolbar control. Now a plain div.
+- Hijri date: Aladhan `gToH` API, cached per day, offline fallback to Umm al-Qura; admin day offset still applies. Demo event 'demo-today' shows during Jumada II 21–30.
+- Nav: "QnA" and "Events" in the main nav. QnA/Events UI chrome is English.
+
+## Round (3): nav, Events overlay, Hijri hero, ferka-distinct QnA
+
+- Nav: desktop is full-width, single line (nowrap); search shrinks, extra controls hide below 1180px, search hides below 960px.
+- Events banner: full overlay (about 55% of the screen) with dimmed backdrop. "Details" navigates to `/#did-you-know`, and DykSection scrolls to the hash after mount (verified: scrollY changes).
+- Hijri date: big hero (Bengali + English + Gregorian in both languages) on Events page, compact DateBand on home. Source is the Aladhan gToH API (cached, 10 min failure cache), fallback Intl islamic-umalqura. No manual editing needed; admin can only set a day offset.
+- Upcoming events list: next occurrences computed from Hijri month/day, shows Hijri date, Gregorian date and "in N days".
+- QnA answers: grouped by ferka with tabs (All / per ferka + counts), a colour per ferka used on the group rail, chip and avatar, so a change of person/ferka is obvious.
+- Follow-ups: each one is collapsible, plus Expand all / Collapse all for big threads.
+- Question list: ferka chips, follow-up preview, Cards/Compact toggle.
+- Known leftovers: real Aladhan response shape unverified from sandbox, admin flows tested on mock backend only, sidebar not load-tested with 100+ items, People manage list has no search box.
+
+## Round (4): square look, banner motion, scale checks
+
+- All QnA and Events lists, cards, boxes, inputs, buttons and chips are square (border-radius 0). Only real circles stay round (avatars, colour dots, close button).
+- Banner motion: slide-down + backdrop fade, staged fade-up of date, title, text and button, drifting glow, pulsing button, floating particles. All off under prefers-reduced-motion. Verified animation names are active in a real browser.
+- Sidebar load test with 162 topics, 222 tags, 48 people, 123 questions: filter works (11 hits for a prefix), "Show all" list scrolls inside a 360px box (page height 5115px -> 1072px), topic/tag selection filters the list, no console errors.
+- Manage > People: search by name, role or ferka (shown when more than 8 people), "No match" state, 20 per page with "Show more".

@@ -7,6 +7,7 @@ import {
   renderLlms, renderOpenApi, qualityReport, exampleFindings, searchFindings, verifyText,
 } from './_lib/core.js';
 import * as docs from './_lib/docs.js';
+import { renderBookMd, renderBookMeta, bulkZip, loadQna, qnaIndexTsv, qnaQuestionTxt, qnaFullTxt } from './_lib/extra.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const CACHE = 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600';
@@ -62,6 +63,28 @@ export default async function handler(req, res) {
         // .txt = part 1. Legacy ?from=<finding no.> jumps to the part that contains it.
         const n = p.from ? partForFinding(model, Math.max(0, num(p.from, 1) - 1)) : 1;
         return out(renderBookPart(model, site, n).text, TEXT, headers);
+      }
+      case 'bookfull': {
+        const m = await loadBook(p.slug, site);
+        const h = { 'X-Content-Version': m.version.content_version };
+        const f = p.format;
+        if (f === 'json') return out(renderBookJson(m, site), JSONT, h);
+        if (f === 'md') return out(renderBookMd(m, site), 'text/markdown; charset=utf-8', h);
+        if (f === 'meta') return out(renderBookMeta(m, site), JSONT, h);
+        return out(renderBookFull(m, site), TEXT, h);
+      }
+      case 'bulk': {
+        const buf = await bulkZip(site, p);
+        res.statusCode = 200; res.setHeader('Content-Type', 'application/zip'); res.setHeader('Content-Disposition', 'attachment; filename="sirajan-munira-books.zip"');
+        for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
+        res.setHeader('Cache-Control', 'public, s-maxage=300'); return res.end(req.method === 'HEAD' ? undefined : buf);
+      }
+      case 'qna': {
+        const m = await loadQna(site);
+        if (p.id) { const q = m.questions.find((x) => x.id === p.id); if (!q) throw new HttpError(404, 'No public question with that ID.'); return p.format === 'json' ? out(JSON.stringify({ schema: m.schema, question: q }, null, 1), JSONT) : out(qnaQuestionTxt(q)); }
+        if (p.format === 'tsv') return out(qnaIndexTsv(m), TSV);
+        if (p.format === 'json') return out(JSON.stringify(m, null, 1), JSONT);
+        return out(qnaFullTxt(m));
       }
       case 'part': { const m = await loadBook(p.slug, site); return out(renderBookPart(m, site, num(p.n)).text, TEXT, { 'X-Content-Version': m.version.content_version }); }
       case 'bindex': { const m = await loadBook(p.slug, site); return out(renderIndexPart(m, site, num(p.n), await neighborBookUrl(site, m.book.id, 'index')), TSV, { 'X-Content-Version': m.version.content_version }); }

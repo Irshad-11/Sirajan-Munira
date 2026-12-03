@@ -33,6 +33,20 @@ const FontFamily = Mark.create({
   },
 });
 
+/** Link with an optional "show as button" flag (used by Q&A answers). */
+const RichLink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      btn: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-btn'),
+        renderHTML: (a: any) => (a.btn ? { 'data-btn': '1', class: 'rt-link rt-linkbtn' } : {}),
+      },
+    };
+  },
+});
+
 const FontSize = Mark.create({
   name: 'fontSize',
   addAttributes() {
@@ -260,6 +274,13 @@ const AnnotatedImage = Node.create({
 // Link popup (FR-6, FR-7 — custom UI instead of browser prompt)
 // ---------------------------------------------------------------------------
 
+function normalizeUrl(u: string) {
+  const v = u.trim();
+  if (!v) return '';
+  if (/^(https?:|mailto:|tel:)/i.test(v) || v.startsWith('/') || v.startsWith('#')) return v;
+  return 'https://' + v;
+}
+
 function LinkPopup({ editor, onClose }: { editor: any; onClose: () => void }) {
   const prev = editor.getAttributes('link');
   const [text, setText] = useState(() => {
@@ -267,18 +288,22 @@ function LinkPopup({ editor, onClose }: { editor: any; onClose: () => void }) {
     return editor.state.doc.textBetween(from, to, '');
   });
   const [url, setUrl] = useState(prev.href || '');
+  const [asBtn, setAsBtn] = useState(!!prev.btn);
 
   const apply = () => {
-    if (!url) {
+    const href = normalizeUrl(url);
+    if (!href) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run();
       onClose();
       return;
     }
+    const attrs: any = { href, btn: asBtn ? '1' : null, target: '_blank', rel: 'noopener noreferrer' };
     const { from, to } = editor.state.selection;
-    if (from === to && text) {
-      editor.chain().focus().insertContent(`<a href="${url}">${text}</a>`).run();
+    if (from === to && !prev.href) {
+      const label = text.trim() || href;
+      editor.chain().focus().insertContent([{ type: 'text', text: label, marks: [{ type: 'link', attrs }] }, { type: 'text', text: ' ' }]).run();
     } else {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+      editor.chain().focus().extendMarkRange('link').setLink(attrs).run();
     }
     onClose();
   };
@@ -288,14 +313,18 @@ function LinkPopup({ editor, onClose }: { editor: any; onClose: () => void }) {
       <div className="link-popup" onClick={(e) => e.stopPropagation()}>
         <label>
           Text
-          <input value={text} onChange={(e) => setText(e.target.value)} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Visible text" />
         </label>
         <label>
           URL
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" autoFocus />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://… or /f/<id>" autoFocus onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} />
+        </label>
+        <label className="link-popup-check">
+          <input type="checkbox" checked={asBtn} onChange={(e) => setAsBtn(e.target.checked)} /> Show as button
         </label>
         <div className="link-popup-actions">
           <button onClick={apply} className="primary">Apply</button>
+          {prev.href && <button onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); onClose(); }} className="secondary">Remove link</button>}
           <button onClick={onClose} className="secondary">Cancel</button>
         </div>
       </div>
@@ -445,7 +474,7 @@ export function RichEditor({
       FontFamily,
       FontSize,
       Highlight.configure({ multicolor: true }),
-      Link.configure({ openOnClick: false, autolink: false }),
+      RichLink.configure({ openOnClick: false, autolink: false }),
       HorizontalRule,
       Placeholder.configure({ placeholder: placeholder || 'Start writing…' }),
       Accordion,

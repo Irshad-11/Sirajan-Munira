@@ -28,6 +28,12 @@ export function tiers(site) {
 Live search, only if you can build URLs (static files are enough otherwise): ${site}/ai-integration/search?q=<query>&mode=auto|exact|keyword|semantic&book=<key>&limit=20 (if next_offset is set, repeat with &offset=<next_offset>); ${site}/ai-integration/verify?text=<quote>&book=<key>. Percent-encode Bengali as UTF-8 first (space = %20).`;
 }
 
+export const moreFiles = (site) => `## Whole books, bulk, Q&A (use only when asked; larger than the index files)
+- ${site}/book/<key>/full.txt | full.md | full.json: the whole book in ONE file (meta at top, every finding with its id, ends with END OF BOOK). ${site}/book/<key>/meta.json: ids, titles, pages, links only (small).
+- ${site}/bulk.zip?books=<key or book id>,<key>&formats=txt,json,md,meta (or all=1): zip of several books (about 4 MB max; people can build bigger zips on ${site}/export).
+- Q&A (প্রশ্নোত্তর): ${site}/qna/index.tsv (question id, title, topic, tags, answer count, follow_up_of, main), ${site}/qna/q/<question id>.txt|.json (one question with all answers), ${site}/qna.txt|.json (everything). Each answer names who gave it, their designation and ferka (school). Answers are that person's view, not a finding: attribute by name, keep different ferkas apart, follow-up questions form a conversation (follow_up_of / FOLLOW-UP OF QUESTION ID: read the parent question and the answer it follows first), never merge answers from different ferkas into one view. Cite as: “short quote” (Person name, ferka) → Q:<question id> / A:<answer id>. Question ids are in qna/index.tsv, answer ids on the ANSWER ID: lines. Related findings in a question appear as finding ids.
+`;
+
 export const skillMd = (site, ex) => `---
 name: sirajan-munira-research
 description: Research the Sirājan Munīrā archive (Bengali findings from Arabic/Urdu books). Use when the user asks what the books say about a topic, wants findings with ids and original-PDF pages, or wants a collection JSON.
@@ -47,6 +53,7 @@ ${answerFormat(site, ex)}
 - ${site}/f/<id>.txt: one finding. ${site}/collections/<id>.txt|.json: curated list, use only if the user names one
 - <key> = ASCII book key (slug, or book-xxxxxxxx when the slug is Bengali)
 
+${moreFiles(site)}
 ${tiers(site)}
 `;
 

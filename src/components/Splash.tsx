@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DykFx, splashFx } from './Dyk';
 
 // Intro shown when the app opens: animated sketch logo on white, then the
 // credit line "Developer | Maintenance — Irshad Hossain".
@@ -34,6 +35,7 @@ function shouldShow(): boolean {
 export function Splash() {
   const [show, setShow] = useState(shouldShow);   // decided on first render => no content flash
   const [leaving, setLeaving] = useState(false);
+  const [fx] = useState(splashFx);
 
   useEffect(() => {
     if (!show) return;
@@ -48,8 +50,9 @@ export function Splash() {
   const skip = () => { setLeaving(true); window.setTimeout(() => setShow(false), 350); };
 
   return (
-    <div className={`sm-splash ${leaving ? 'sm-splash--out' : ''}`} onClick={skip} role="presentation">
+    <div className={`sm-splash ${fx ? fx.cls : ''} ${leaving ? 'sm-splash--out' : ''}`} onClick={skip} role="presentation">
       <style>{SPLASH_CSS}</style>
+      {fx && <DykFx fx={fx.fx} />}
       <div className="sm-splash__inner">
         <div className="sm-splash__logo-wrap">
           <img className="sm-splash__logo" src={LOGO_SRC} alt="Sirājan Munīrā" draggable={false} />
@@ -80,7 +83,7 @@ export function Splash() {
           <span className="sm-splash__underline" aria-hidden="true" />
         </div>
       </div>
-      <p className="sm-splash__ver">v07.26.34</p>
+      <p className="sm-splash__ver">v08.26.34</p>
     </div>
   );
 }

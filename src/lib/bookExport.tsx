@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Printer, Download, Copy, Check, Link2, Loader2 } from 'lucide-react';
+import { MoreVertical, Printer, Download, Copy, Check, Link2, Loader2, Braces } from 'lucide-react';
 import { Book, Heading, listHeadings } from './supabase';
-import { docToMarkdown, docToPlainText, copyToClipboard } from './richtext';
+import { docToMarkdown, docToPlainText, copyToClipboard, firstLineOf } from './richtext';
 
 // ===========================================================================
 // Book export: Print / PDF, Markdown download, Markdown copy, copy link.
@@ -25,6 +25,27 @@ function downloadBlob(text: string, filename: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Structured export: every finding with its ID, page, permalink and content in 3 forms. */
+export function buildBookJson(book: Book, headings: Heading[]): string {
+  const origin = window.location.origin;
+  return JSON.stringify({
+    schema: 'sirajan-munira/book-export@1',
+    exported_at: new Date().toISOString(),
+    book: {
+      id: book.id, slug: book.slug, title: book.title, author: book.author, publisher: book.publisher, language: book.base_language,
+      website_url: `${origin}/book/${encodeURIComponent(book.slug)}`,
+      source_links: (book.source_links || []).map((l) => ({ label: l.label, url: l.url })),
+    },
+    findings_count: headings.length,
+    findings: headings.map((h, i) => ({
+      id: h.id, order: i + 1, level: h.level, pdf_page_number: h.page_number || null,
+      permalink: `${origin}/book/${encodeURIComponent(book.slug)}#${h.id}`, find_url: `${origin}/f/${h.id}`,
+      title: firstLineOf(h.content, 200), text: docToPlainText(h.content), markdown: docToMarkdown(h.content), content: h.content,
+      updated_at: h.updated_at,
+    })),
+  }, null, 1);
+}
+
 export function buildBookMarkdown(book: Book, headings: Heading[]): string {
   const lines: string[] = [];
   lines.push(`# ${book.title}`);
@@ -37,9 +58,12 @@ export function buildBookMarkdown(book: Book, headings: Heading[]): string {
     book.source_links.forEach((l) => lines.push(`- [${l.label}](${l.url})`));
     lines.push('');
   }
+  lines.push(`**Book ID:** \`${book.id}\``, `**Total findings:** ${headings.length}`, '');
+  lines.push('> Every finding has a unique **ID**. Paste it in the site search (or open `/f/<ID>`) to land on the exact heading.', '');
   lines.push('---', '');
-  headings.forEach((h) => {
-    if (h.page_number) lines.push(`*Page ${h.page_number}*`);
+  headings.forEach((h, i) => {
+    lines.push(`<!-- finding ${i + 1}/${headings.length} -->`, `**ID:** \`${h.id}\``);
+    lines.push(`**PDF page:** ${h.page_number || 'not recorded'}`, `**Link:** ${window.location.origin}/book/${encodeURIComponent(book.slug)}#${h.id}`, '');
     lines.push(docToMarkdown(h.content), '', '---', '');
   });
   return lines.join('\n');
@@ -157,7 +181,7 @@ ${book.author ? `<p class="cv-author">${escHtml(book.author)}</p>` : ''}${book.p
 // Hook: shared actions + busy/notice state
 // ---------------------------------------------------------------------------
 
-export type ExportAction = 'print' | 'download' | 'copy' | 'link';
+export type ExportAction = 'print' | 'download' | 'json' | 'copy' | 'link';
 
 export function useBookExport(book: Book, preloaded?: Heading[] | null) {
   const [busy, setBusy] = useState<ExportAction | null>(null);
@@ -197,6 +221,9 @@ export function useBookExport(book: Book, preloaded?: Heading[] | null) {
       } else if (action === 'download') {
         downloadBlob(buildBookMarkdown(book, headings), `${sanitizeFilename(book.title)}.md`, 'text/markdown');
         flash('Markdown downloaded');
+      } else if (action === 'json') {
+        downloadBlob(buildBookJson(book, headings), `${sanitizeFilename(book.title)}.json`, 'application/json');
+        flash('JSON downloaded');
       } else if (action === 'copy') {
         const ok = await copyToClipboard(buildBookMarkdown(book, headings));
         flash(ok ? 'Markdown copied' : 'Copy failed — try Download');
@@ -228,6 +255,7 @@ export function BookExportBar({ book, className, extra }: { book: Book; classNam
     <div className={`bx-bar no-print ${className || ''}`} role="toolbar" aria-label="Book actions">
       {item('print', <Printer size={14} />, 'Print / PDF')}
       {item('download', <Download size={14} />, 'Download .md')}
+      {item('json', <Braces size={14} />, 'Download .json')}
       {item('copy', <Copy size={14} />, 'Copy Markdown')}
       {item('link', <Link2 size={14} />, 'Copy link')}
       {extra}
@@ -271,7 +299,7 @@ export function BookExportMenu({ book }: { book: Book }) {
   const toggle = () => {
     const r = btnRef.current?.getBoundingClientRect();
     if (r) {
-      const w = 210, h = 176;
+      const w = 210, h = 212;
       setStyle({
         position: 'fixed', zIndex: 9999,
         left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)),
@@ -295,6 +323,7 @@ export function BookExportMenu({ book }: { book: Book }) {
         <div ref={menuRef} className="bx-menu" style={style} role="menu">
           <button role="menuitem" onClick={() => pick('print')}><Printer size={13} /> Print / PDF</button>
           <button role="menuitem" onClick={() => pick('download')}><Download size={13} /> Download Markdown</button>
+          <button role="menuitem" onClick={() => pick('json')}><Braces size={13} /> Download JSON</button>
           <button role="menuitem" onClick={() => pick('copy')}><Copy size={13} /> Copy Markdown</button>
           <button role="menuitem" onClick={() => pick('link')}><Link2 size={13} /> Copy link</button>
         </div>,

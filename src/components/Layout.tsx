@@ -2,8 +2,9 @@ import { extractIds } from '../lib/findingId';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Bot, Check, Settings as SettingsIcon, LogIn, LogOut, Search as SearchIcon, X, Menu, Bookmark, Pin, ChevronUp, ChevronDown, FileText, Wand2, Quote, FlaskConical, BookOpen, ClipboardPaste, FolderOpen, Search as SearchDocIcon } from 'lucide-react';
+import { MessageCircleQuestion, CalendarDays, Info, Mail, ArrowUpRight, Bot, Check, Settings as SettingsIcon, LogIn, LogOut, Search as SearchIcon, X, Menu, Bookmark, Pin, ChevronUp, ChevronDown, FileText, Wand2, Quote, FlaskConical, BookOpen, ClipboardPaste, FolderOpen, Search as SearchDocIcon } from 'lucide-react';
 import { AiLogoCycle } from './AiBits';
+import { DykBanner } from './Dyk';
 import { useAdmin, usePrefs, THEMES } from '../lib/context';
 import { getUnreadMessageCount, getSiteSetting, setSiteSetting } from '../lib/supabase';
 
@@ -151,6 +152,7 @@ function NavMore({ closeMenu, isAdmin }: { closeMenu: () => void; isAdmin: boole
         <div className="nav-more-panel" role="menu">
           <Link role="menuitem" to="/ai-integration" onClick={pick}><AiLogoCycle size={16} /><span><b>AI Integration</b><small>Use ChatGPT, Claude, Gemini with the books</small></span></Link>
           {raw('/llms.txt', <FileText size={16} />, 'llms.txt', 'Index of all books for AI agents')}
+          <Link role="menuitem" to="/export" onClick={pick}><FileText size={16} /><span><b>Export ও Endpoints</b><small>Book download, bulk zip, সব URL</small></span></Link>
           {isAdmin && <Link role="menuitem" to="/ai-integration/test" onClick={pick}><FlaskConical size={16} /><span><b>Endpoint tester</b><small>Admin · validate exports</small></span></Link>}
         </div>
       )}
@@ -220,6 +222,18 @@ export function NavBar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Mobile menu: lock the page behind it and let Escape close it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const mq = window.matchMedia('(max-width: 720px)');
+    const prev = document.body.style.overflow;
+    const lock = () => { document.body.style.overflow = mq.matches ? 'hidden' : prev; };
+    lock(); mq.addEventListener?.('change', lock);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = prev; mq.removeEventListener?.('change', lock); document.removeEventListener('keydown', key); };
+  }, [menuOpen]);
+
   const togglePin = () => {
     setHidden(false);               // never let a stale auto-hide kick in on unpin
     setPinned((v) => !v);
@@ -253,21 +267,32 @@ export function NavBar() {
         <span className="brand-sub">an imprint of Safeenah</span>
       </Link>
 
-      <button className="hamburger-btn icon-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Menu">
-        {menuOpen ? <X /> : <Menu />}
+      <button className={`hamburger-btn icon-btn${menuOpen ? ' is-open' : ''}`} onClick={() => setMenuOpen((v) => !v)} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
+        <span className="hb" aria-hidden="true"><i /><i /><i /></span>
       </button>
 
-      <nav className={menuOpen ? 'mobile-open' : ''}>
-        <NavLink to="/books" onClick={() => setMenuOpen(false)}>Bookshelf</NavLink>
-        <NavLink to="/collections" onClick={() => setMenuOpen(false)}>Collections</NavLink>
-        <NavLink to="/search" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-search-link ${isActive ? 'active' : ''}`}>
-          <SearchIcon size={14} aria-hidden="true" /> Search
-        </NavLink>
-        {isAdmin && <NavLink to="/drafts" onClick={() => setMenuOpen(false)}>Drafts</NavLink>}
-        {isAdmin && <NavLink to="/analytics" onClick={() => setMenuOpen(false)}>Analytics</NavLink>}
-        <NavLink to="/about" onClick={() => setMenuOpen(false)}>About</NavLink>
-        <NavLink to="/contact" onClick={() => setMenuOpen(false)}>{isAdmin ? 'Inbox' : 'Contact'}</NavLink>
+      <nav className={menuOpen ? 'mobile-open' : ''} aria-label="Main">
+        <form className="mnav-search" role="search" onSubmit={submitSearch}>
+          <SearchIcon size={16} aria-hidden="true" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search বা ID paste করুন" aria-label="Search" />
+        </form>
+        {([
+          ['/books', BookOpen, 'Bookshelf', 'সব বই'],
+          ['/collections', FolderOpen, 'Collections', 'বিষয়ভিত্তিক সংকলন'],
+          ['/qna', MessageCircleQuestion, 'QnA', 'Questions and answers'],
+          ['/events', CalendarDays, 'Events', 'Islamic calendar days'],
+          ['/search', SearchIcon, 'Search', 'সব বই জুড়ে খুঁজুন'],
+        ] as [string, any, string, string][]).map(([to, Ic, label, sub], i) => (
+          <NavLink key={to} to={to} onClick={() => setMenuOpen(false)} style={{ ['--i' as any]: i }} className={({ isActive }) => `mn-item ${isActive ? 'active' : ''}`}>
+            <span className="mn-ic"><Ic size={18} /></span><span className="mn-tx"><b>{label}</b><small>{sub}</small></span><ArrowUpRight size={15} className="mn-ar" />
+          </NavLink>
+        ))}
+        {isAdmin && <NavLink to="/drafts" onClick={() => setMenuOpen(false)} className="mn-item" style={{ ['--i' as any]: 4 }}><span className="mn-ic"><FileText size={18} /></span><span className="mn-tx"><b>Drafts</b><small>Admin</small></span><ArrowUpRight size={15} className="mn-ar" /></NavLink>}
+        {isAdmin && <NavLink to="/analytics" onClick={() => setMenuOpen(false)} className="mn-item" style={{ ['--i' as any]: 5 }}><span className="mn-ic"><Wand2 size={18} /></span><span className="mn-tx"><b>Analytics</b><small>Admin</small></span><ArrowUpRight size={15} className="mn-ar" /></NavLink>}
+        <NavLink to="/about" onClick={() => setMenuOpen(false)} className="mn-item" style={{ ['--i' as any]: 6 }}><span className="mn-ic"><Info size={18} /></span><span className="mn-tx"><b>About</b><small>এই সাইট সম্পর্কে</small></span><ArrowUpRight size={15} className="mn-ar" /></NavLink>
+        <NavLink to="/contact" onClick={() => setMenuOpen(false)} className="mn-item" style={{ ['--i' as any]: 7 }}><span className="mn-ic"><Mail size={18} /></span><span className="mn-tx"><b>{isAdmin ? 'Inbox' : 'Contact'}</b><small>{isAdmin ? 'বার্তা' : 'যোগাযোগ করুন'}</small></span><ArrowUpRight size={15} className="mn-ar" /></NavLink>
         <NavMore closeMenu={() => setMenuOpen(false)} isAdmin={isAdmin} />
+        <p className="mnav-foot">Sirājan Munīrā · an imprint of Safeenah</p>
       </nav>
 
       <form className="nav-search icon-row" role="search" onSubmit={submitSearch}>
@@ -406,6 +431,7 @@ export function SiteFooter() {
           <Link to="/books">Bookshelf</Link>
           <Link to="/collections">Collections</Link>
           <Link to="/search">Search</Link>
+          <Link to="/qna">QnA</Link>
           <Link to="/bookmarks">Bookmarks</Link>
           <Link to="/about">About</Link>
           <Link to="/contact">Contact</Link>
@@ -421,6 +447,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-shell">
       {isAdmin && <div className="admin-edge-bar" title="Admin privilege active" />}
+      <DykBanner />
       <NavBar />
       <main>{children}</main>
       <SiteFooter />

@@ -233,6 +233,11 @@ export default function AiIntegrationPage() {
         </ul>
       </section>
 
+      <section className="aii-sec" id="more">
+        <h2>Whole books, bulk zip and Q&amp;A</h2>
+        <p>For one-file downloads, several books in one zip, and the Q&amp;A endpoints with an example for each URL, open the <Link to="/export">Export &amp; Endpoints</Link> page. AI agents learn the same URLs from <code>llms.txt</code> and <code>SKILL.md</code>.</p>
+      </section>
+
       <section className="aii-sec" id="reference">
         <h2>5 · Endpoint reference</h2>
         <div className="aii-table-wrap">

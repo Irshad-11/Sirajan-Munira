@@ -174,11 +174,15 @@ function Inline({ content }: { content: any[] }) {
           if (m.type === 'highlight') el = <mark key={m.type} style={{ backgroundColor: m.attrs?.color || '#fff3a3' }}>{el}</mark>;
           if (m.type === 'textStyle' && m.attrs?.color) el = <span key={m.type} style={{ color: m.attrs.color }}>{el}</span>;
           if (m.type === 'link')
-            el = (
-              <a key={m.type} href={m.attrs?.href} target="_blank" rel="noopener noreferrer" className="rt-link">
-                {el}
-              </a>
-            );
+            {
+              const href: string = m.attrs?.href || '';
+              const internal = href.startsWith('/') || href.startsWith('#');
+              el = (
+                <a key={m.type} href={href} {...(internal ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className={`rt-link${m.attrs?.btn ? ' rt-linkbtn' : ''}`}>
+                  {el}
+                </a>
+              );
+            }
         });
         return <React.Fragment key={i}>{el}</React.Fragment>;
       })}

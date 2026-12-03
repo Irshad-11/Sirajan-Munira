@@ -17,6 +17,7 @@ import { AuthorQuote } from '../components/AuthorQuote';
 import { copyToClipboard } from '../lib/richtext';
 import { siteOrigin } from '../lib/ai';
 import { AiLogoCycle } from '../components/AiBits';
+import { DykSection, DateBand } from '../components/Dyk';
 import '../styles/hgai.css';
 import { ReplicaAsk, ReplicaChat, ReplicaReply, ReplicaFind, ReplicaCollect } from '../components/AiReplica';
 
@@ -832,8 +833,7 @@ export default function Landing() {
           <AnimatedHeroScene />
           <a className="lnd-aibadge" href="/#ai-agents" onClick={(e) => { const el = document.getElementById('ai-agents'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }} aria-label="AI Agent ফিচার দেখুন">
             <span className="lnd-aibadge__logo"><AiLogoCycle size={16} /></span>
-            <span className="lnd-aibadge__tx"><b>AI Agent</b><small>ChatGPT / Claude দিয়ে Search</small></span>
-            <span className="lnd-aibadge__id" aria-hidden="true"><Fingerprint size={10} /> 4b7d2e91…</span>
+            <span className="lnd-aibadge__tx"><b>AI Agent</b></span>
           </a>
         </div>
       </div>
@@ -848,6 +848,9 @@ export default function Landing() {
           <div className="lnd-stat"><strong>{Math.max(stats.visitors, 1).toLocaleString()}</strong><span>visitors</span></div>
         </div>
       )}
+
+      <DateBand />
+      <DykSection />
 
       <div className="landing-body">
 

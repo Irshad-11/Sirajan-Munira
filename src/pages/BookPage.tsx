@@ -182,7 +182,7 @@ function HeadingThreeDot({ heading, book, isAdmin, onImportanceDone }: {
 
   const build = (type: 'markdown' | 'plain') => {
     const content = type === 'markdown' ? docToMarkdown(heading.content) : docToPlainText(heading.content);
-    const lines: string[] = [content, ''];
+    const lines: string[] = [content, '', `ID: ${heading.id}`];
     if (heading.page_number) lines.push(`Page: ${heading.page_number}`);
     lines.push(`Book: ${book.title}`);
     if (book.author) lines.push(`Author: ${book.author}`);
@@ -311,7 +311,7 @@ function HeadingBlock({
   };
 
   const copyContent = async () => {
-    const parts: string[] = [docToMarkdown(heading.content), ''];
+    const parts: string[] = [docToMarkdown(heading.content), '', `ID: ${heading.id}`];
     if (copySettings.includePageNumber && heading.page_number) parts.push(`Page: ${heading.page_number}`);
     if (copySettings.includeBookTitle) parts.push(`Book: ${book.title}`);
     if (book.author) parts.push(`Author: ${book.author}`);

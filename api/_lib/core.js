@@ -34,9 +34,9 @@ async function rest(path, { headers = {}, method = 'GET', body } = {}) {
   return res;
 }
 
-async function restJson(path) { return (await rest(path)).json(); }
+export async function restJson(path) { return (await rest(path)).json(); }
 
-async function restAll(path, pageSize = 1000) {
+export async function restAll(path, pageSize = 1000) {
   const out = [];
   for (let from = 0; ; from += pageSize) {
     const res = await rest(path, { headers: { Range: `${from}-${from + pageSize - 1}`, 'Range-Unit': 'items' } });
@@ -147,7 +147,7 @@ export const aliasOf = (b) => (/^[\x21-\x7e]+$/.test(b.slug) ? b.slug : `book-${
 export async function resolveBook(key) {
   const k = decodeURIComponent(String(key || ''));
   const books = await restJson('books?visibility=eq.true&select=id,slug,title,author&order=created_at.desc');
-  const b = books.find((x) => x.slug === k || aliasOf(x) === k || x.slug === bnNormalize(k));
+  const b = books.find((x) => x.slug === k || aliasOf(x) === k || x.id === k || x.slug === bnNormalize(k));
   if (!b) throw new HttpError(404, `No public book "${k}".`);
   return b;
 }
@@ -252,7 +252,7 @@ export function chunkItems(items, maxBytes = PART_BYTES, reserve = 700) {
 const metaHead = (model, site, extra = []) => {
   const b = model.book, u = bookUrls(site, b.slug, b.alias);
   return [
-    'TYPE: findings', `BOOK: ${b.title}`, b.author ? `AUTHOR: ${b.author}` : null, `BOOK-KEY: ${b.alias}`, 'LANGUAGE: bn',
+    'TYPE: findings', `BOOK: ${b.title}`, b.author ? `AUTHOR: ${b.author}` : null, `BOOK-KEY: ${b.alias}`, `BOOK-ID: ${b.id}`, 'LANGUAGE: bn',
     `WEBSITE: ${u.website}`, `ORIGINAL SOURCE PDF: ${b.original_source_pdf_url || 'not available'}`,
     ...b.source_links.filter((l) => l.url !== b.original_source_pdf_url).map((l) => `SOURCE LINK: ${l.label} — ${l.url}`),
     `CONTENT VERSION: ${model.version.content_version} (updated ${model.version.last_updated || 'unknown'})`,
@@ -460,7 +460,7 @@ export async function renderLlms(site, docs) {
     L.push('', `## Topic collections (${cats.length})`);
     cats.forEach((c, i) => L.push(`- ${c.name}${ccounts[i] != null ? ` — ${ccounts[i]} findings` : ''}: ${site}/collections/${c.id}.txt  (JSON: ${site}/collections/${c.id}.json)`));
   }
-  L.push('', `Per book (key = folder name above): ${site}/book/<key>/part-N.txt (full text, ~60 KB parts), ${site}/book/<key>.json. One finding: ${site}/f/<id>.txt. Details and live search API: ${ai}/SKILL.md`, '', 'END OF LLMS.TXT - complete', '');
+  L.push('', `Per book (key = folder name above): ${site}/book/<key>/part-N.txt (full text, ~60 KB parts), ${site}/book/<key>.json. One finding: ${site}/f/<id>.txt. Details and live search API: ${ai}/SKILL.md`, '', docs.moreFiles(site), 'END OF LLMS.TXT - complete', '');
   return L.join('\n');
 }
 
@@ -476,6 +476,12 @@ export async function renderOpenApi(site) {
       '/index.tsv': { get: { operationId: 'listBooks', summary: 'Books with index/text/keyword URLs', responses: txt } },
       '/book/{book}/index.tsv': { get: { operationId: 'bookIndex', summary: 'One line per finding (chained, ends with END marker)', parameters: [{ name: 'book', in: 'path', required: true, schema: { type: 'string' } }], responses: txt } },
       '/book/{book}/part-{n}.txt': { get: { operationId: 'bookPart', summary: 'Book full text, part n', parameters: [{ name: 'book', in: 'path', required: true, schema: { type: 'string' } }, { name: 'n', in: 'path', required: true, schema: { type: 'integer' } }], responses: txt } },
+      '/book/{book}/full.txt': { get: { operationId: 'bookFullText', summary: 'Whole book as one text file with ids and meta', parameters: [{ name: 'book', in: 'path', required: true, schema: { type: 'string' } }], responses: txt } },
+      '/book/{book}/meta.json': { get: { operationId: 'bookMeta', summary: 'Finding ids, titles, pages, links only', parameters: [{ name: 'book', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'json' } } } },
+      '/bulk.zip': { get: { operationId: 'bulkZip', summary: 'Zip of several books', parameters: [q('books', 'Comma separated book keys or ids'), q('formats', 'txt,json,md,meta'), q('all', '1 for every book')], responses: { '200': { description: 'application/zip' } } } },
+      '/qna.json': { get: { operationId: 'allQna', summary: 'All public questions with answers, people and ratings', responses: { '200': { description: 'json' } } } },
+      '/qna/index.tsv': { get: { operationId: 'qnaIndex', summary: 'Question list (id, title, topic, tags)', responses: txt } },
+      '/qna/q/{id}.json': { get: { operationId: 'qnaQuestion', summary: 'One question with all answers', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'json' } } } },
       '/book/{book}.json': { get: { operationId: 'bookJson', summary: 'Whole book as JSON', parameters: [{ name: 'book', in: 'path', required: true, schema: { type: 'string' } }], responses: { '200': { description: 'json' } } } },
     },
   }, null, 1);
