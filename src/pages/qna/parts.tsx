@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { Star, Copy, Check, ExternalLink, ArrowUpRight, Link2, UserRound, ChevronRight } from 'lucide-react';
 import { QPerson, QTag, QTopic, QQuestion, QAnswer, QLink, RatingStat, listPeople, listTopics, listTags, listQuestions, listAnswers, listRatingStats, linkTarget, myRatings, rate } from '../../lib/qna';
 import { copyToClipboard } from '../../lib/richtext';
+import { usePageCrumbs } from '../../lib/crumbs';
 import '../../styles/qna.css';
+import '../../styles/qna-min.css';
 
-const FERKA_COLORS = ['#0f766e', '#b45309', '#6d28d9', '#be123c', '#1d4ed8', '#4d7c0f', '#a21caf', '#0369a1'];
+const FERKA_COLORS = ['#3f6b5a', '#8a4b4b', '#4f5f86', '#8a7a4a'];
 export interface QnaData {
   loading: boolean; error: string; people: QPerson[]; topics: QTopic[]; tags: QTag[]; questions: QQuestion[]; answers: QAnswer[]; stats: Record<string, RatingStat>;
   kids: Record<string, QQuestion[]>; ferkaOf: (a: QAnswer) => string; ferkaColor: (name: string) => string; ferkaList: string[]; rootOf: (q: QQuestion) => QQuestion; personById: Record<string, QPerson>; topicById: Record<string, QTopic>; tagById: Record<string, QTag>; reload: () => Promise<void>;
@@ -39,16 +41,8 @@ export function useQna(): QnaData {
 }
 
 export function Crumbs({ items }: { items: { to?: string; label: string }[] }) {
-  return (
-    <nav className="qn-crumbs" aria-label="Breadcrumb">
-      {items.map((it, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <ChevronRight size={12} aria-hidden="true" />}
-          {it.to ? <Link to={it.to}>{it.label}</Link> : <b aria-current="page">{it.label}</b>}
-        </React.Fragment>
-      ))}
-    </nav>
-  );
+  usePageCrumbs(items);
+  return null;
 }
 
 export function Avatar({ p, size = 40 }: { p?: QPerson | null; size?: number }) {
@@ -70,26 +64,26 @@ export function Stars({ value, votes, id, type, onRated }: { value?: number; vot
       <span role="radiogroup" aria-label="Rating out of 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={my === n} aria-label={`${n} star`} className={n <= shown ? 'on' : ''}
-            onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)} onClick={() => go(n)}><Star size={15} fill={n <= shown ? 'currentColor' : 'none'} /></button>
+            onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)} onClick={() => go(n)}><Star size={14} fill={n <= shown ? 'currentColor' : 'none'} /></button>
         ))}
       </span>
-      <small>{votes ? `${Number(value).toFixed(1)} (${votes})` : 'Rate'}</small>
+      <small>{votes ? `${Number(value).toFixed(1)} · ${votes}` : 'Rate this'}</small>
       {err && <small className="qn-err">{err}</small>}
     </span>
   );
 }
 
-export function CopyBtn({ text, label = 'Copy', done = 'Copied', icon }: { text: string | (() => string); label?: string; done?: string; icon?: React.ReactNode }) {
+export function CopyBtn({ text, label = 'Copy', done = 'Copied', icon, plain }: { text: string | (() => string); label?: string; done?: string; icon?: React.ReactNode; plain?: boolean }) {
   const [ok, setOk] = useState(false);
   return (
-    <button type="button" className="qn-btn" onClick={async () => { const t = typeof text === 'function' ? text() : text; if (!(await copyToClipboard(t))) window.prompt('Copy:', t); setOk(true); setTimeout(() => setOk(false), 1600); }}>
-      {ok ? <Check size={13} /> : icon || <Copy size={13} />} {ok ? done : label}
+    <button type="button" className={plain ? 'mq-lk' : 'qn-btn'} onClick={async () => { const t = typeof text === 'function' ? text() : text; if (!(await copyToClipboard(t))) window.prompt('Copy:', t); setOk(true); setTimeout(() => setOk(false), 1600); }}>
+      {!plain && (ok ? <Check size={13} /> : icon || <Copy size={13} />)} {ok ? done : label}
     </button>
   );
 }
 
-export function IdChip({ id }: { id: string }) {
-  return <CopyBtn text={id} label={id.slice(0, 8) + '…'} done="ID copied" icon={<Link2 size={12} />} />;
+export function IdChip({ id, plain }: { id: string; plain?: boolean }) {
+  return <CopyBtn text={id} label={plain ? 'ID ' + id.slice(0, 8) : id.slice(0, 8) + '…'} done="ID copied" icon={<Link2 size={12} />} plain={plain} />;
 }
 
 /** Clickable buttons for linked findings / outside links. */

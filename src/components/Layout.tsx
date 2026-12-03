@@ -5,6 +5,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { MessageCircleQuestion, CalendarDays, Info, Mail, ArrowUpRight, Bot, Check, Settings as SettingsIcon, LogIn, LogOut, Search as SearchIcon, X, Menu, Bookmark, Pin, ChevronUp, ChevronDown, FileText, Wand2, Quote, FlaskConical, BookOpen, ClipboardPaste, FolderOpen, Search as SearchDocIcon } from 'lucide-react';
 import { AiLogoCycle } from './AiBits';
 import { DykBanner } from './Dyk';
+import { CrumbsProvider } from '../lib/crumbs';
 import { useAdmin, usePrefs, THEMES } from '../lib/context';
 import { getUnreadMessageCount, getSiteSetting, setSiteSetting } from '../lib/supabase';
 
@@ -449,7 +450,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {isAdmin && <div className="admin-edge-bar" title="Admin privilege active" />}
       <DykBanner />
       <NavBar />
-      <main>{children}</main>
+      <main><CrumbsProvider>{children}</CrumbsProvider></main>
       <SiteFooter />
     </div>
   );

@@ -80,7 +80,11 @@ export interface DykEvent {
   image?: string; ctaLabel?: string; ctaUrl?: string;
   banner: { enabled: boolean; heading: string; text: string };
   splash: boolean;                                        // effect on the splash screen
+  major?: boolean;                                        // banner also shows during the 3 days before
+  fxIcons?: string[];                                     // custom floating icons: icon name, pasted emoji/text, <svg…> or image URL
+  fxDir?: FxDir; fxCount?: number;
 }
+export type FxDir = 'up' | 'down' | 'left' | 'right' | 'drift';
 export interface DykConfig { offset: number; events: DykEvent[] }
 
 export const MOOD_LABEL: Record<Mood, string> = { joy: 'Joy', calm: 'Calm (no effects)', mourning: 'Mourning' };
@@ -107,9 +111,7 @@ export const DEFAULT_EVENTS: DykEvent[] = [
   ev({ id: 'ghadir', month: 12, day: 18, title: 'ঈদে গাদীর', mood: 'joy', style: 'joy-rose', heading: 'আজ ১৮ জিলহজ, ঈদে গাদীরে খুম', text: 'বিদায় হজ থেকে ফেরার পথে গাদীরে খুমে নবী (সা.) “আমি যার মাওলা, আলীও তার মাওলা” বলে ঘোষণা দিয়েছিলেন। আহলে বাইতের অনুসারীরা দিনটি ঈদ হিসেবে পালন করেন।' }),
 ];
 
-/** Demo that shows during Jumada II 21–30 so the feature is visible right away. Edit or delete it from Events. */
-DEFAULT_EVENTS.push(ev({ id: 'demo-today', month: 6, day: 21, endDay: 30, title: 'Demo event', mood: 'joy', style: 'joy-emerald', heading: 'এটি একটি demo event', text: 'আজকের হিজরি তারিখ ধরে এই section ও banner দেখানো হচ্ছে। Events পাতা থেকে এটি edit, disable বা delete করা যায়।', banner: { enabled: true, heading: 'Demo event', text: 'আজকের তারিখে দেখানো হচ্ছে' } }));
-
+for (const id of ['hijri-new-year', 'ashura', 'nabi-wiladah-12', 'ali-shahadat', 'eid-fitr', 'eid-adha', 'ghadir', 'shaban-15']) { const e = DEFAULT_EVENTS.find((x) => x.id === id); if (e) e.major = true; }
 export const DEFAULT_CONFIG: DykConfig = { offset: 0, events: DEFAULT_EVENTS };
 
 // ---------------------------------------------------------------------------
@@ -151,7 +153,7 @@ let loading: Promise<DykConfig> | null = null;
 export function loadDyk(force = false): Promise<DykConfig> {
   if (!loading || force) {
     loading = getSiteSetting('did_you_know').then((v) => {
-      const cfg: DykConfig = v?.events ? { offset: Number(v.offset) || 0, events: v.events } : DEFAULT_CONFIG;
+      const cfg: DykConfig = v?.events ? { offset: Number(v.offset) || 0, events: (v.events as DykEvent[]).filter((e) => !/^(demo-|demo$)/.test(e.id)) } : DEFAULT_CONFIG;
       try { localStorage.setItem(CACHE, JSON.stringify(cfg)); } catch { /* ignore */ }
       return cfg;
     }).catch(() => readCache() || DEFAULT_CONFIG);
@@ -164,18 +166,14 @@ export async function saveDyk(cfg: DykConfig) {
   loading = Promise.resolve(cfg);
 }
 
-/** `?dyk=<eventId>` previews any event (demo), otherwise today's real event(s). */
+/** Today's real event(s) only (no previews). */
 export function useDyk() {
   const [cfg, setCfg] = useState<DykConfig>(() => readCache() || DEFAULT_CONFIG);
   const [, bump] = useState(0);
   useEffect(() => { let on = true; loadDyk().then((c) => { if (on) { setCfg(c); fetchHijri(c.offset).then((ch) => on && ch && bump((n) => n + 1)); } }); return () => { on = false; }; }, []);
-  const preview = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('dyk') : null;
   const info = dateInfo(cfg.offset);
-  const today = matchEvents(cfg, info);
-  const previewEv = preview ? cfg.events.find((e) => e.id === preview) : null;
-  return { cfg, info, events: previewEv ? [previewEv] : today, previewing: !!previewEv, reload: async () => setCfg(await loadDyk(true)) };
+  return { cfg, info, events: matchEvents(cfg, info), reload: async () => setCfg(await loadDyk(true)) };
 }
-
 
 // ---------------------------------------------------------------------------
 // Upcoming events: next date of each event, with Hijri + Gregorian dates and days remaining
@@ -197,4 +195,66 @@ export function upcomingEvents(cfg: DykConfig, limit = 8, now: Date = new Date()
     out.push({ ev, inDays: hit.k, date: new Date(now.getTime() + hit.k * 86400000), hDay: hit.h.day, hMonth: hit.h.month, hYear: hit.h.year, today: hit.k === 0 });
   }
   return out.sort((a, b) => a.inDays - b.inDays).slice(0, limit);
+}
+
+
+// ---------------------------------------------------------------------------
+// Banner rules: today's events, plus "major" events during the 3 days before
+// ---------------------------------------------------------------------------
+const alignAdj = (cfg: DykConfig, now: Date) => {
+  const todayInfo = dateInfo(cfg.offset, now);
+  const um = parts('islamic-umalqura', new Date(now.getTime() + cfg.offset * 86400000));
+  return todayInfo.hMonth === um.month ? todayInfo.hDay - um.day : todayInfo.hMonth === (um.month % 12) + 1 ? -1 : 1;
+};
+const hijriAt = (cfg: DykConfig, k: number, adj: number, now: Date) => parts('islamic-umalqura', new Date(now.getTime() + (cfg.offset + k - adj) * 86400000));
+const inRange = (e: DykEvent, h: Record<string, number>) => e.month === h.month && h.day >= e.day && h.day <= Math.max(e.day, e.endDay || e.day);
+
+export interface BannerItem { ev: DykEvent; inDays: number; key: string }
+export function bannerEvents(cfg: DykConfig, now: Date = new Date()): BannerItem[] {
+  const adj = alignAdj(cfg, now);
+  const out: BannerItem[] = [];
+  for (const ev of cfg.events) {
+    if (!ev.enabled || !ev.banner?.enabled) continue;
+    for (let k = 0; k <= (ev.major ? 3 : 0); k++) {
+      const h = hijriAt(cfg, k, adj, now);
+      if (inRange(ev, h)) { out.push({ ev, inDays: k, key: `${ev.id}:${h.year}` }); break; }
+    }
+  }
+  return out.sort((a, b) => a.inDays - b.inDays);
+}
+
+/** Visitors see the banner again after this many hours (per event and Hijri year). */
+export const BANNER_EVERY_H = 3;
+const SEEN = 'sm_dyk_seen2';
+const seenMap = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch { return {}; } };
+export const bannerDue = (key: string) => Date.now() - (seenMap()[key] || 0) > BANNER_EVERY_H * 3600000;
+export const markBannerSeen = (key: string) => { try { const m = seenMap(); m[key] = Date.now(); const keep = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 40); localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(keep))); } catch { /* ignore */ } };
+
+// ---------------------------------------------------------------------------
+// Hijri month calendar (Gregorian dates lined up with today's API/offset value)
+// ---------------------------------------------------------------------------
+export interface CalDay { h: number; date: Date; today: boolean; events: DykEvent[] }
+export interface CalMonth { year: number; month: number; lead: number; days: CalDay[] }
+/** `from` = months from the current Hijri month (0 = this month). */
+export function hijriMonths(cfg: DykConfig, from: number, count: number, now: Date = new Date()): CalMonth[] {
+  const adj = alignAdj(cfg, now);
+  const today = dateInfo(cfg.offset, now);
+  const map = new Map<string, { h: Record<string, number>; k: number }[]>();
+  for (let k = -420; k <= 520; k++) {
+    const h = hijriAt(cfg, k, adj, now); const key = `${h.year}-${h.month}`;
+    (map.get(key) || map.set(key, []).get(key)!).push({ h, k });
+  }
+  let y = today.hYear, m = today.hMonth + from;
+  while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; }
+  const out: CalMonth[] = [];
+  for (let i = 0; i < count; i++) {
+    const list = map.get(`${y}-${m}`) || [];
+    if (list.length) {
+      const days = list.map(({ h, k }) => ({ h: h.day, date: new Date(now.getTime() + k * 86400000), today: k === 0, events: cfg.events.filter((e) => e.enabled && inRange(e, h)) }));
+      const lead = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(days[0].date) + 'T00:00:00Z').getUTCDay();
+      out.push({ year: y, month: m, lead, days });
+    }
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
 }

@@ -11,13 +11,9 @@ const MAX_DEPTH = 3;
 /** Global expand/collapse for follow-ups: mode + a counter so each branch reacts to the button. */
 const FoldCtx = createContext<{ mode: 'auto' | 'open' | 'closed'; tick: number }>({ mode: 'auto', tick: 0 });
 
-function FoldBar({ n }: { n: number }) {
+function FoldBar() {
   const set = useContext(FoldSetCtx);
-  return (
-    <div className="qt-foldbar"><span><GitBranch size={13} /> {n} follow-up{n > 1 ? 's' : ''} in this conversation</span>
-      <button className="qn-btn" onClick={() => set('open')}><ChevronsUpDown size={13} /> Expand all</button>
-      <button className="qn-btn" onClick={() => set('closed')}><ChevronsDownUp size={13} /> Collapse all</button></div>
-  );
+  return <p className="mq-fold"><button className="mq-lk" onClick={() => set('open')}>Expand all</button> · <button className="mq-lk" onClick={() => set('closed')}>Collapse all</button></p>;
 }
 const FoldSetCtx = createContext<(m: 'open' | 'closed') => void>(() => {});
 
@@ -48,45 +44,50 @@ type Composer = { kind: 'answer' } | { kind: 'follow'; answerId: string | null }
 
 function AnswerBlock({ a, d, q, isAdmin, onChanged, onFollow, onEdit }: { a: QAnswer; d: QnaData; q: QQuestion; isAdmin: boolean; onChanged: () => void; onFollow: () => void; onEdit: () => void }) {
   const p = a.person_id ? d.personById[a.person_id] : null;
-  const st = d.stats[`answer:${a.id}`];
   const [hist, setHist] = useState(false);
   const url = `${qUrl(q.id)}#a-${a.id}`;
-  const desig = a.meta?.designation || p?.designation; const ferka = d.ferkaOf(a); const fc = d.ferkaColor(ferka);
+  const desig = a.meta?.designation || p?.designation; const ferka = d.ferkaOf(a);
   const text = () => `Question: ${q.title}\n\nAnswer${p ? ` by ${p.name}${desig ? `, ${desig}` : ''}${ferka ? ` (${ferka})` : ''}` : ''}:\n${docToMarkdown(a.content)}\n\nQuestion ID: ${q.id}\nAnswer ID: ${a.id}\nLink: ${url}`;
   const run = async (fn: () => Promise<any>) => { try { await fn(); onChanged(); } catch (e: any) { alert(e?.message || 'Action failed. Are you logged in?'); } };
+  const when = [a.meta?.medium, a.meta?.answered_on ? fmtDate(a.meta.answered_on) : fmtDate(a.created_at)].filter(Boolean).join(' · ');
   return (
-    <article id={`a-${a.id}`} className={`qt-a${a.visibility ? '' : ' is-hidden'}`} style={{ ['--fc' as any]: fc }}>
-      <div className="qt-a__rail">{p ? <Link to={`/qna/p/${p.slug}`} aria-label={p.name}><Avatar p={p} size={38} /></Link> : <Avatar size={38} />}</div>
-      <div className="qt-a__main">
-        <header>
-          {p ? <Link to={`/qna/p/${p.slug}`} className="qt-name">{p.name}</Link> : <b className="qt-name">Unknown</b>}
-          {desig && <span className="qt-desig">{desig}</span>}
-          {ferka ? <span className="qt-ferka" title="Ferka / school of thought"><i />{ferka}</span> : null}
-          {a.pinned && <span className="qn-pill qn-pill--pin"><Pin size={11} /> Pinned</span>}
-          {!a.visibility && <span className="qn-pill"><EyeOff size={11} /> Hidden</span>}
-          <span className="qn-date">{[a.meta?.medium, a.meta?.answered_on ? fmtDate(a.meta.answered_on) : fmtDate(a.created_at)].filter(Boolean).join(' · ')}</span>
-        </header>
-        <RichTextView doc={a.content} className="qn-rich" />
-        <LinkButtons links={a.sources} kind="source" />
-        <footer>
-          <Stars id={a.id} type="answer" value={st?.average} votes={st?.votes} onRated={d.reload} />
-          <span className="qn-grow" />
-          <CopyBtn text={text} label="Copy" />
-          <CopyBtn text={url} label="Link" icon={<Link2 size={13} />} done="Copied" />
-          {isAdmin && <>
-            <button className="qn-btn qn-btn--ghost" onClick={onFollow}><CornerDownRight size={13} /> Follow-up</button>
-            <details className="qn-menu"><summary aria-label="More actions"><MoreHorizontal size={16} /></summary><div className="qn-menu__box">
-              <button onClick={() => setHist(true)}><History size={14} /> History</button>
-              <button onClick={() => run(() => setFlag('qna_answers', a.id, { pinned: !a.pinned }, a))}><Pin size={14} /> {a.pinned ? 'Unpin' : 'Pin first'}</button>
-              <button onClick={() => run(() => setFlag('qna_answers', a.id, { visibility: !a.visibility }, a))}>{a.visibility ? <EyeOff size={14} /> : <Eye size={14} />} {a.visibility ? 'Hide' : 'Show'}</button>
-              <button onClick={onEdit}><Pencil size={14} /> Edit</button>
-              <button className="danger" onClick={() => { if (confirm('Delete this answer?')) run(() => deleteAnswer(a)); }}><Trash2 size={14} /> Delete</button>
-            </div></details>
-          </>}
-        </footer>
-      </div>
+    <article id={`a-${a.id}`} className={`mq-a${a.visibility ? '' : ' is-hidden'}`}>
+      <header>
+        {p ? <Link to={`/qna/p/${p.slug}`} className="mq-name">{p.name}</Link> : <b className="mq-name">Unknown</b>}
+        {desig && <span className="mq-sub">{desig}</span>}
+        {ferka && <span className="mq-fkl" style={{ ['--fc' as any]: d.ferkaColor(ferka) }}><i />{ferka}</span>}
+        {a.pinned && <span className="mq-sub">pinned</span>}
+        {!a.visibility && <span className="mq-sub">hidden</span>}
+        <span className="mq-sub mq-when">{when}</span>
+        {isAdmin && (
+          <details className="qn-menu"><summary aria-label="More actions">⋯</summary><div className="qn-menu__box">
+            <button onClick={onFollow}>Ask follow-up</button>
+            <button onClick={onEdit}>Edit</button>
+            <button onClick={() => run(() => setFlag('qna_answers', a.id, { pinned: !a.pinned }, a))}>{a.pinned ? 'Unpin' : 'Pin first'}</button>
+            <button onClick={() => run(() => setFlag('qna_answers', a.id, { visibility: !a.visibility }, a))}>{a.visibility ? 'Hide' : 'Show'}</button>
+            <button onClick={() => setHist(true)}>History</button>
+            <button className="danger" onClick={() => { if (confirm('Delete this answer?')) run(() => deleteAnswer(a)); }}>Delete</button>
+          </div></details>
+        )}
+      </header>
+      <RichTextView doc={a.content} className="qn-rich mq-rich" />
+      <LinkButtons links={a.sources} kind="source" />
+      <p className="mq-acts"><CopyBtn plain text={text} label="Copy" /><CopyBtn plain text={url} label="Link" done="Copied" /></p>
       {hist && <HistoryModal entity="answer" id={a.id} onClose={() => setHist(false)} />}
     </article>
+  );
+}
+
+/** Follow-ups under one answer, folded behind a plain text toggle. */
+function Branch({ n, start, children }: { n: number; start: boolean; children: React.ReactNode }) {
+  const fold = useContext(FoldCtx);
+  const [open, setOpen] = useState(start);
+  useEffect(() => { if (fold.tick) setOpen(fold.mode === 'open'); }, [fold.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="mq-branch">
+      <button className="mq-tog" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '▾' : '▸'} {n} follow-up{n > 1 ? 's' : ''}</button>
+      {open && <div className="mq-branch__in">{children}</div>}
+    </div>
   );
 }
 
@@ -121,101 +122,81 @@ function Thread({ q, d, depth, isAdmin, reload, startOpen = true }: { q: QQuesti
     return <QuestionForm data={d} parent={{ question: q, answer: ans, person }} onClose={() => setCmp(null)} onSaved={done} />;
   };
 
-  if (depth > 0 && !open) {
+  const whoLinks = (list: typeof askedTo) => list.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<Link to={`/qna/p/${p.slug}`}>{p.name}</Link></React.Fragment>);
+  const subThread = (k: QQuestion, n = 0) => (depth + 1 >= MAX_DEPTH
+    ? <Link key={k.id} className="mq-more" to={`/qna/q/${k.id}`}>Follow-up: {k.title} →</Link>
+    : <Thread key={k.id} q={k} d={d} depth={depth + 1} isAdmin={isAdmin} reload={reload} startOpen />);
+  const turn = (a: QAnswer) => {
+    const sub = under(a.id);
+    const composing = cmp?.kind === 'follow' && cmp.answerId === a.id;
     return (
-      <section className="qt qt--fold" id={`q-${q.id}`}>
-        <button className="qt-fold" onClick={() => setOpen(true)} aria-expanded={false}>
-          <ChevronRight size={16} aria-hidden="true" /><GitBranch size={13} aria-hidden="true" />
-          <span className="qt-fold__t">{q.title}</span>
-          <small>{answers.length} {answers.length === 1 ? 'answer' : 'answers'}{nSub > 0 ? ` · ${nSub} follow-up${nSub > 1 ? 's' : ''}` : ''}</small>
-        </button>
-      </section>
+      <div key={a.id} className="mq-turn">
+        {cmp?.kind === 'edit-a' && cmp.id === a.id
+          ? <AnswerForm data={d} question={q} a={a} onClose={() => setCmp(null)} onSaved={done} />
+          : <AnswerBlock a={a} d={d} q={q} isAdmin={isAdmin} onChanged={reload} onFollow={() => setCmp({ kind: 'follow', answerId: a.id })} onEdit={() => setCmp({ kind: 'edit-a', id: a.id })} />}
+        {sub.length > 0 && <Branch n={sub.length + sub.reduce((n, k) => n + countKids(k.id), 0)} start={depth === 0 && sub.length <= 1}>{sub.map((k) => subThread(k))}</Branch>}
+        {composing && <div className="mq-branch__in">{followForm(a.id)}</div>}
+      </div>
     );
-  }
-  const turn = (a: QAnswer) => (
-    <div key={a.id} className="qt-turn">
-      {cmp?.kind === 'edit-a' && cmp.id === a.id
-        ? <AnswerForm data={d} question={q} a={a} onClose={() => setCmp(null)} onSaved={done} />
-        : <AnswerBlock a={a} d={d} q={q} isAdmin={isAdmin} onChanged={reload} onFollow={() => setCmp({ kind: 'follow', answerId: a.id })} onEdit={() => setCmp({ kind: 'edit-a', id: a.id })} />}
-      {(under(a.id).length > 0 || (cmp?.kind === 'follow' && cmp.answerId === a.id)) && (
-        <div className="qt-branch">
-          {under(a.id).map((k, i, arr) => depth + 1 >= MAX_DEPTH
-            ? <Link key={k.id} className="qt-more" to={`/qna/q/${k.id}`}><GitBranch size={13} /> Follow-up: {k.title} <ArrowUpRight size={12} /></Link>
-            : <Thread key={k.id} q={k} d={d} depth={depth + 1} isAdmin={isAdmin} reload={reload} startOpen={depth === 0 && arr.length <= 2} />)}
-          {cmp?.kind === 'follow' && cmp.answerId === a.id && followForm(a.id)}
-        </div>
-      )}
-    </div>
-  );
+  };
+  const meta = [
+    depth === 0 && topic ? <Link key="t" to={`/qna?topic=${topic.slug}`}>{topic.name}</Link> : null,
+    <span key="d">{fmtDate(q.created_at)}{q.updated_at !== q.created_at && depth === 0 ? ` · updated ${fmtDate(q.updated_at)}` : ''}</span>,
+    depth === 0 && askedTo.length > 0 ? <span key="a">asked to {whoLinks(askedTo)}</span> : null,
+    q.pinned ? <span key="p">pinned</span> : null,
+    !q.visibility ? <span key="h">hidden</span> : null,
+  ].filter(Boolean);
 
   return (
-    <section className={`qt qt--d${Math.min(depth, 3)}`} id={depth ? `q-${q.id}` : undefined}>
+    <section className={`mq-q mq-q--d${Math.min(depth, 3)}`} id={depth ? `q-${q.id}` : undefined}>
       {cmp?.kind === 'edit-q' ? <QuestionForm data={d} q={q} onClose={() => setCmp(null)} onSaved={done} /> : (
-        <header className="qt-q">
-          {depth > 0 && <p className="qt-chain"><GitBranch size={13} aria-hidden="true" /> Follow-up{askedTo.length > 0 && <> to {askedTo.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<Link to={`/qna/p/${p.slug}`}>{p.name}</Link></React.Fragment>)}</>}{!q.is_main && isAdmin && <span className="qn-pill">Chained only</span>}<button className="qt-collapse" onClick={() => setOpen(false)} aria-expanded aria-label="Collapse this follow-up"><ChevronDown size={15} /> Collapse</button></p>}
-          <div className="qn-card__top">
-            {q.pinned && <span className="qn-pill qn-pill--pin"><Pin size={11} /> Pinned</span>}
-            {!q.visibility && <span className="qn-pill"><EyeOff size={11} /> Hidden</span>}
-            {depth === 0 && topic && <Link className="qn-pill qn-pill--topic" to={`/qna?topic=${topic.slug}`}>{topic.name}</Link>}
-            {depth === 0 && askedTo.length > 0 && <span className="qt-asked">Asked to {askedTo.map((p, i) => <React.Fragment key={p.id}>{i > 0 && ', '}<Link to={`/qna/p/${p.slug}`}>{p.name}</Link></React.Fragment>)}</span>}
-            <span className="qn-date">{fmtDate(q.created_at)}{q.updated_at !== q.created_at && depth === 0 ? ` · updated ${fmtDate(q.updated_at)}` : ''}</span>
-          </div>
+        <header className="mq-qh">
+          {depth > 0 && <p className="mq-chain">Follow-up{askedTo.length > 0 && <> to {whoLinks(askedTo)}</>}</p>}
           {depth === 0 ? <h1>{q.title}</h1> : <h3><Link to={`/qna/q/${q.id}`}>{q.title}</Link></h3>}
-          <RichTextView doc={q.description} className="qn-rich" />
+          <div className="mq-meta">{meta.map((m, i) => <React.Fragment key={i}>{i > 0 && <i> · </i>}{m}</React.Fragment>)}
+            {depth === 0 && <><i> · </i><Stars id={q.id} type="question" value={st?.average} votes={st?.votes} onRated={reload} /></>}
+            {isAdmin && (
+              <details className="qn-menu"><summary aria-label="More actions">⋯</summary><div className="qn-menu__box">
+                <button onClick={() => setCmp({ kind: 'edit-q' })}>Edit</button>
+                {depth > 0 && <button onClick={() => run(() => setFlag('qna_questions', q.id, { is_main: !q.is_main }, q))}>{q.is_main ? 'Remove from main list' : 'List as main question'}</button>}
+                {depth === 0 && <button onClick={() => run(() => setFlag('qna_questions', q.id, { pinned: !q.pinned }, q))}>{q.pinned ? 'Unpin' : 'Pin to top'}</button>}
+                <button onClick={() => run(() => setFlag('qna_questions', q.id, { visibility: !q.visibility }, q))}>{q.visibility ? 'Hide' : 'Show'}</button>
+                <button onClick={() => setHist(true)}>History</button>
+                <button className="danger" onClick={() => { if (confirm('Delete this question and its answers? Follow-ups stay, unlinked.')) run(async () => { await deleteQuestion(q); if (depth === 0) nav('/qna'); }); }}>Delete</button>
+              </div></details>
+            )}
+          </div>
+          <RichTextView doc={q.description} className="qn-rich mq-rich" />
           <LinkButtons links={q.links} />
           <LinkButtons links={q.sources} kind="source" />
-          {q.tag_ids.length > 0 && <div className="qn-tags">{q.tag_ids.map((t) => d.tagById[t] && <Link key={t} className="qn-tag" to={`/qna?tag=${d.tagById[t].slug}`}>#{d.tagById[t].name}</Link>)}</div>}
-          <div className="qn-qbar">
-            {depth === 0 && <Stars id={q.id} type="question" value={st?.average} votes={st?.votes} onRated={reload} />}
-            <span className="qn-grow" />
-            {depth === 0 && <><IdChip id={q.id} /><CopyBtn text={full} label="Copy thread" /></>}
-            <CopyBtn text={() => qUrl(q.id)} label="Link" icon={<Link2 size={13} />} />
-            <button className="qn-btn" onClick={() => setSaved(toggleSaved(q.id))}>{saved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />} {saved ? 'Saved' : 'Save'}</button>
-            {depth > 0 && <Link className="qn-btn" to={`/qna/q/${q.id}`}>Open <ArrowUpRight size={12} /></Link>}
-            {isAdmin && <>
-              {depth > 0 && <button className={`qn-btn${q.is_main ? ' on' : ''}`} title="Toggle: list this follow-up as a main question" onClick={() => run(() => setFlag('qna_questions', q.id, { is_main: !q.is_main }, q))}><ListPlus size={13} /> {q.is_main ? 'Main question' : 'List as main'}</button>}
-              <details className="qn-menu"><summary aria-label="More actions"><MoreHorizontal size={16} /></summary><div className="qn-menu__box">
-                <button onClick={() => setHist(true)}><History size={14} /> History</button>
-                {depth === 0 && <button onClick={() => run(() => setFlag('qna_questions', q.id, { pinned: !q.pinned }, q))}><Pin size={14} /> {q.pinned ? 'Unpin' : 'Pin to top'}</button>}
-                <button onClick={() => run(() => setFlag('qna_questions', q.id, { visibility: !q.visibility }, q))}>{q.visibility ? <EyeOff size={14} /> : <Eye size={14} />} {q.visibility ? 'Hide' : 'Show'}</button>
-                <button onClick={() => setCmp({ kind: 'edit-q' })}><Pencil size={14} /> Edit</button>
-                <button className="danger" onClick={() => { if (confirm('Delete this question and its answers? Follow-ups stay, unlinked.')) run(async () => { await deleteQuestion(q); if (depth === 0) nav('/qna'); }); }}><Trash2 size={14} /> Delete</button>
-              </div></details>
-            </>}
-          </div>
+          {q.tag_ids.length > 0 && <p className="mq-tags">{q.tag_ids.map((t) => d.tagById[t] && <Link key={t} to={`/qna?tag=${d.tagById[t].slug}`}>#{d.tagById[t].name}</Link>)}</p>}
+          <p className="mq-acts">
+            {depth === 0 && <CopyBtn plain text={full} label="Copy thread" />}
+            <CopyBtn plain text={() => qUrl(q.id)} label="Link" />
+            <button className="mq-lk" onClick={() => setSaved(toggleSaved(q.id))}>{saved ? 'Saved' : 'Save'}</button>
+            {depth === 0 && <IdChip plain id={q.id} />}
+            {depth > 0 && <Link className="mq-lk" to={`/qna/q/${q.id}`}>Open</Link>}
+          </p>
         </header>
       )}
 
-      <div className="qt-replies">
-        {depth === 0 && nSub > 0 && <FoldBar n={nSub} />}
-        {answers.length === 0 && cmp?.kind !== 'answer' && <p className="qt-empty">{isAdmin ? 'No answer yet.' : 'Awaiting a reply.'}</p>}
-        {multi && (
-          <div className="qt-ftabs" role="tablist" aria-label="Filter answers by ferka">
-            <button role="tab" aria-selected={!fsel} className={!fsel ? 'on' : ''} onClick={() => setFsel('')}>All <b>{answers.length}</b></button>
-            {groups.map(([k, arr]) => <button key={k || '_'} role="tab" aria-selected={fsel === k} className={fsel === k ? 'on' : ''} style={{ ['--fc' as any]: d.ferkaColor(k) }} onClick={() => setFsel(fsel === k ? '' : k)}><i />{k || 'Unspecified'} <b>{arr.length}</b></button>)}
-          </div>
-        )}
-        {groups.filter(([k]) => !fsel || k === fsel).map(([k, arr]) => (
-          <div key={k || '_'} className={`qt-fg${multi ? ' qt-fg--multi' : ''}`} style={{ ['--fc' as any]: d.ferkaColor(k) }}>
-            {multi && !fsel && <h3 className="qt-fgroup"><i />{k || 'Unspecified'}<small>{arr.length} {arr.length === 1 ? 'answer' : 'answers'}</small></h3>}
+      <div className="mq-replies">
+        {depth === 0 && nSub > 1 && <FoldBar />}
+        {answers.length === 0 && cmp?.kind !== 'answer' && <p className="mq-empty">{isAdmin ? 'No answer yet.' : 'No answer yet.'}</p>}
+        {groups.map(([k, arr]) => (
+          <div key={k || '_'} className="mq-grp">
+            {multi && <h3 className="mq-fk" style={{ ['--fc' as any]: d.ferkaColor(k) }}><i />{k || 'Unspecified'}</h3>}
             {arr.map(turn)}
           </div>
         ))}
         {(loose.length > 0 || (cmp?.kind === 'follow' && cmp.answerId === null)) && (
-          <div className="qt-branch qt-branch--loose">
-            {loose.map((k) => depth + 1 >= MAX_DEPTH
-              ? <Link key={k.id} className="qt-more" to={`/qna/q/${k.id}`}><GitBranch size={13} /> Follow-up: {k.title} <ArrowUpRight size={12} /></Link>
-              : <Thread key={k.id} q={k} d={d} depth={depth + 1} isAdmin={isAdmin} reload={reload} />)}
+          <div className="mq-branch">
+            {loose.map((k) => subThread(k))}
             {cmp?.kind === 'follow' && cmp.answerId === null && followForm(null)}
           </div>
         )}
         {cmp?.kind === 'answer' && <AnswerForm data={d} question={q} onClose={() => setCmp(null)} onSaved={done} />}
-        {isAdmin && !cmp && (
-          <div className="qt-compose">
-            <button className="qn-btn qn-btn--primary" onClick={() => setCmp({ kind: 'answer' })}><Plus size={13} /> Add answer</button>
-            <button className="qn-btn" onClick={() => setCmp({ kind: 'follow', answerId: null })}><MessageSquarePlus size={13} /> Ask follow-up</button>
-          </div>
-        )}
+        {isAdmin && !cmp && <p className="mq-admin"><button className="mq-lk" onClick={() => setCmp({ kind: 'answer' })}>+ Add answer</button><button className="mq-lk" onClick={() => setCmp({ kind: 'follow', answerId: null })}>+ Ask follow-up</button></p>}
       </div>
       {hist && <HistoryModal entity="question" id={q.id} onClose={() => setHist(false)} />}
     </section>

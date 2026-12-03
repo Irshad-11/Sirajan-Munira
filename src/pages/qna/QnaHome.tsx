@@ -20,24 +20,34 @@ export const DEFAULT_QUOTES: BannerQuote[] = [
 function QnaBanner() {
   const [quotes, setQuotes] = useState<BannerQuote[]>(DEFAULT_QUOTES);
   const [i, setI] = useState(0);
+  const drag = React.useRef<{ x: number; y: number } | null>(null);
   useEffect(() => { getSiteSetting('qna_banner').then((v) => { if (Array.isArray(v?.quotes) && v.quotes.length) setQuotes(v.quotes); }); }, []);
+  const n = quotes.length;
+  const go = (k: number) => setI(((k % n) + n) % n);
   useEffect(() => {
-    if (quotes.length < 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setI((x) => (x + 1) % quotes.length), 7000);
+    if (n < 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => setI((x) => (x + 1) % n), 7000);
     return () => clearInterval(t);
-  }, [quotes.length]);
-  const q = quotes[i % quotes.length];
+  }, [n, i]);
+  const q = quotes[i % n];
   const share = async () => {
     const text = `“${q.text}”${q.by ? ` — ${q.by}` : ''}\n${window.location.origin}/qna`;
     if (navigator.share) { try { await navigator.share({ text, url: window.location.origin + '/qna' }); return; } catch { /* fallthrough */ } }
     await copyToClipboard(text);
+  };
+  // swipe (touch or mouse drag) to change the quote; vertical scroll stays untouched
+  const down = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; };
+  const up = (e: React.PointerEvent) => {
+    const d0 = drag.current; drag.current = null; if (!d0) return;
+    const dx = e.clientX - d0.x, dy = e.clientY - d0.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(i + (dx < 0 ? 1 : -1));
   };
   return (
     <header className="qn-banner">
       <div className="qn-banner__in">
         <p className="qn-eyebrow"><MessageCircleQuestion size={14} aria-hidden="true" /> Questions and answers</p>
         <h1>QnA</h1>
-        <figure key={i} className="qn-quote">
+        <figure key={i} className="qn-quote" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} aria-roledescription="carousel" aria-label="Quotes, swipe to change">
           <Quote size={16} aria-hidden="true" />
           <blockquote>{q.text}</blockquote>
           {q.by && <figcaption>{q.by}</figcaption>}
@@ -45,14 +55,14 @@ function QnaBanner() {
         <div className="qn-banner__act">
           <CopyBtn text={`“${q.text}”${q.by ? ` — ${q.by}` : ''}`} label="Copy quote" />
           <button className="qn-btn" onClick={share}><Share2 size={13} /> Share</button>
-          {quotes.length > 1 && <span className="qn-dots">{quotes.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Quote ${k + 1}`} />)}</span>}
+          {n > 1 && <span className="qn-dots">{quotes.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Quote ${k + 1}`} />)}</span>}
         </div>
       </div>
     </header>
   );
 }
 
-const PAGE = 10;
+const PAGE = 25;
 const SHORT = 8;
 
 interface Facet { id: string; slug: string; name: string; n: number }
@@ -136,86 +146,54 @@ export default function QnaHome() {
     return [...r].sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (sort === 'top' ? score(b) - score(a) : sort === 'answers' ? (answersBy[b.id]?.length || 0) - (answersBy[a.id]?.length || 0) : +new Date(b.created_at) - +new Date(a.created_at)));
   }, [d, mainQs, q, topic, tags.join(','), person, sort, onlySaved, isAdmin, saved, answersBy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const recent = useMemo(() => [...mainQs].filter((x) => x.visibility).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 3), [mainQs]);
   const filtering = !!(q || topic || tags.length || person || onlySaved);
   const activeN = [topic, person, onlySaved ? '1' : '', ...tags].filter(Boolean).length;
   const card = (x: typeof list[number]) => {
     const t = d.topicById[x.topic_id || ''];
-    const who = [...new Set(answersBy[x.id] || [])].map((id) => d.personById[id]).filter(Boolean).slice(0, 4);
     const st = d.stats[`question:${x.id}`];
-    const snip = x.description ? docToPlainText(x.description).slice(0, 150) : '';
     const nKids = (d.kids[x.id] || []).filter(vis).length;
     const parent = x.parent_id ? d.questions.find((y) => y.id === x.parent_id) : null;
-    const fk = ferkasBy[x.id] || [];
     const nAns = (answersBy[x.id] || []).length;
-    const fchips = fk.slice(0, 4).map((f) => <span key={f} className="qt-ferka qt-ferka--sm" style={{ ['--fc' as any]: d.ferkaColor(f) }}><i />{f}</span>);
-    if (view === 'compact') {
-      return (
-        <Link key={x.id} to={`/qna/q/${x.id}`} className={`qn-row${x.visibility ? '' : ' is-hidden'}`}>
-          <span className="qn-row__t">{x.pinned && <Pin size={12} />}{parent && <GitBranch size={12} />}{x.title}</span>
-          <span className="qn-row__m">{fchips}{nAns > 0 && <small>{nAns} ans</small>}{nKids > 0 && <small className="qn-chainct"><GitBranch size={11} /> {nKids}</small>}<time>{fmtDate(x.created_at)}</time></span>
-        </Link>
-      );
-    }
-    const kidList = (d.kids[x.id] || []).filter(vis);
+    const meta = [fmtDate(x.created_at), nAns > 0 ? `${nAns} ${nAns === 1 ? 'answer' : 'answers'}` : 'no answer yet', nKids > 0 ? `${nKids} follow-up${nKids > 1 ? 's' : ''}` : '', st ? `★ ${st.average.toFixed(1)}` : '', t?.name || '', x.pinned ? 'pinned' : '', !x.visibility ? 'hidden' : ''].filter(Boolean);
     return (
-      <article key={x.id} className={`qn-card${x.visibility ? '' : ' is-hidden'}`}>
-        <div className="qn-card__top">
-          {parent && <Link className="qn-pill qn-pill--chain" to={`/qna/q/${parent.id}`} title={parent.title}><GitBranch size={11} /> Follow-up of “{parent.title.length > 34 ? parent.title.slice(0, 34) + '…' : parent.title}”</Link>}
-          {x.pinned && <span className="qn-pill qn-pill--pin"><Pin size={11} /> Pinned</span>}
-          {!x.visibility && <span className="qn-pill"><EyeOff size={11} /> Hidden</span>}
-          {t && <button className="qn-pill qn-pill--topic" onClick={() => setP('topic', t.slug)}>{t.name}</button>}
-          <span className="qn-date">{fmtDate(x.created_at)}</span>
-        </div>
-        <h3><Link to={`/qna/q/${x.id}`}>{x.title}</Link></h3>
-        {snip && <p className="qn-snip">{snip}{snip.length >= 150 ? '…' : ''}</p>}
-        {fk.length > 0 && <div className="qn-ferkas" aria-label="Answered from these ferkas">{fchips}{fk.length > 4 && <small>+{fk.length - 4}</small>}</div>}
-        {kidList.length > 0 && (
-          <ul className="qn-thread" aria-label="Follow-up questions">
-            {kidList.slice(0, 2).map((k) => <li key={k.id}><GitBranch size={12} aria-hidden="true" /><Link to={`/qna/q/${k.id}`}>{k.title}</Link></li>)}
-            {kidList.length > 2 && <li className="qn-thread__more"><Link to={`/qna/q/${x.id}`}>+{kidList.length - 2} more follow-ups</Link></li>}
-          </ul>
-        )}
-        <div className="qn-card__bot">
-          <span className="qn-people">{who.map((p) => <Avatar key={p.id} p={p} size={22} />)}{nAns > 0 && <small>{nAns} {nAns === 1 ? 'answer' : 'answers'}</small>}</span>
-          {nKids > 0 && <span className="qn-chainct" title="Follow-up questions in this conversation"><GitBranch size={12} /> {nKids} follow-up{nKids > 1 ? 's' : ''}</span>}
-          {st && <span className="qn-mini">★ {st.average.toFixed(1)}</span>}
-          {x.tag_ids.slice(0, 3).map((id) => d.tagById[id] && <button key={id} className="qn-tag" onClick={() => setP('tag', [...new Set([...tags, d.tagById[id].slug])].join(','))}>#{d.tagById[id].name}</button>)}
-          <span className="qn-grow" /><IdChip id={x.id} />
-        </div>
-      </article>
+      <li key={x.id} className={`mq-row${x.visibility ? '' : ' is-hidden'}`}>
+        <Link to={`/qna/q/${x.id}`}>
+          {parent && <small className="mq-up">Follow-up of “{parent.title.length > 40 ? parent.title.slice(0, 40) + '…' : parent.title}”</small>}
+          <span className="mq-t">{x.title}</span>
+          <span className="mq-m">{meta.join(' · ')}</span>
+        </Link>
+      </li>
     );
   };
 
   const side = <Sidebar d={d} facets={facets} sel={{ topic, tags, person, saved: onlySaved }} setP={setP} onClose={drawer ? () => setDrawer(false) : undefined} />;
   return (
-    <div className="qn-page qn-page--wide">
+    <div className="qn-page qn-page--wide mq-page">
       <Crumbs items={[{ to: '/', label: 'Home' }, { label: 'QnA' }]} />
       <QnaBanner />
       <div className="qs-layout">
         <div className="qs-desktop">{side}</div>
         <div className="qs-main">
-          <div className="qn-tools">
-            <label className="qn-search"><Search size={16} aria-hidden="true" />
+          <div className="mq-bar">
+            <label className="mq-search"><Search size={15} aria-hidden="true" />
               <input value={q} onChange={(e) => setP('q', e.target.value)} placeholder="Search questions, answers or an ID" aria-label="Search questions" />
               {q && <button onClick={() => setP('q', '')} aria-label="Clear search"><X size={14} /></button>}
             </label>
-            <button className="qn-btn qs-open" onClick={() => setDrawer(true)}><SlidersHorizontal size={13} /> Filters{activeN ? ` (${activeN})` : ''}</button>
+            <button className="mq-lk qs-open" onClick={() => setDrawer(true)}>Filters{activeN ? ` (${activeN})` : ''}</button>
             <select value={sort} onChange={(e) => setP('sort', e.target.value === 'recent' ? '' : e.target.value)} aria-label="Sort">
               <option value="recent">Newest</option><option value="top">Top rated</option><option value="answers">Most answers</option>
             </select>
-            <span className="qn-viewsw" role="group" aria-label="Layout"><button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')} aria-label="Card layout" title="Cards"><Rows3 size={14} /></button><button className={view === 'compact' ? 'on' : ''} onClick={() => setView('compact')} aria-label="Compact list" title="Compact list"><LayoutList size={14} /></button></span>
-            {isAdmin && <><button className="qn-btn qn-btn--primary" onClick={() => setAdding(true)}><Plus size={13} /> New question</button><Link className="qn-btn" to="/qna/manage"><Settings2 size={13} /> Manage</Link></>}
+            {isAdmin && <><button className="mq-lk" onClick={() => setAdding(true)}>+ New question</button><Link className="mq-lk" to="/qna/manage">Manage</Link></>}
           </div>
 
           {filtering && (
-            <div className="qs-active" aria-label="Active filters">
-              {topic && <button onClick={() => setP('topic', '')}>{d.topics.find((x) => x.slug === topic)?.name || topic} <X size={11} /></button>}
-              {tags.map((s) => <button key={s} onClick={() => setP('tag', tags.filter((x) => x !== s).join(','))}>#{d.tags.find((x) => x.slug === s)?.name || s} <X size={11} /></button>)}
-              {person && <button onClick={() => setP('person', '')}>{d.people.find((x) => x.slug === person)?.name || person} <X size={11} /></button>}
-              {onlySaved && <button onClick={() => setP('saved', '')}>Saved <X size={11} /></button>}
-              <button className="qn-link" onClick={() => setSp(new URLSearchParams(), { replace: true })}>Clear all</button>
-            </div>
+            <p className="mq-active" aria-label="Active filters">
+              {topic && <button onClick={() => setP('topic', '')}>{d.topics.find((x) => x.slug === topic)?.name || topic} ×</button>}
+              {tags.map((s) => <button key={s} onClick={() => setP('tag', tags.filter((x) => x !== s).join(','))}>#{d.tags.find((x) => x.slug === s)?.name || s} ×</button>)}
+              {person && <button onClick={() => setP('person', '')}>{d.people.find((x) => x.slug === person)?.name || person} ×</button>}
+              {onlySaved && <button onClick={() => setP('saved', '')}>Saved ×</button>}
+              <button className="mq-lk" onClick={() => setSp(new URLSearchParams(), { replace: true })}>Clear all</button>
+            </p>
           )}
 
           {adding && <QuestionForm data={d} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); d.reload(); }} />}
@@ -223,20 +201,14 @@ export default function QnaHome() {
           {d.loading ? <p className="qn-state"><Loader2 size={16} className="spin" /> Loading…</p>
             : d.error ? <p className="qn-state qn-err">{d.error}</p> : (
               <>
-                {!filtering && sort === 'recent' && mainQs.length > 6 && recent.length > 0 && (
-                  <section aria-labelledby="qn-recent">
-                    <h2 id="qn-recent" className="qn-h2">Recently added</h2>
-                    <div className={view === "compact" ? "qn-rows" : "qn-list"}>{recent.map((x) => card(x))}</div>
-                  </section>
-                )}
-                <h2 className="qn-h2">{filtering ? `Results (${list.length})` : `All questions (${list.length})`}</h2>
-                {list.length === 0 ? <p className="qn-state">Nothing found.</p> : <div className={view === "compact" ? "qn-rows" : "qn-list"}>{list.slice(0, limit).map((x) => card(x))}</div>}
-                {list.length > limit && <button className="qn-btn qn-more" onClick={() => setLimit((l) => l + PAGE)}>Show more ({list.length - limit})</button>}
+                <p className="mq-count">{filtering ? `${list.length} result${list.length === 1 ? '' : 's'}` : `${list.length} question${list.length === 1 ? '' : 's'}`}</p>
+                {list.length === 0 ? <p className="qn-state">Nothing found.</p> : <ul className="mq-list">{list.slice(0, limit).map((x) => card(x))}</ul>}
+                {list.length > limit && <button className="mq-lk mq-showmore" onClick={() => setLimit((l) => l + PAGE)}>Show more ({list.length - limit})</button>}
               </>
             )}
         </div>
       </div>
-      {drawer && <div className="qs-drawer" role="dialog" aria-label="Filters" onClick={() => setDrawer(false)}><div className="qs-drawer__box" onClick={(e) => e.stopPropagation()}>{side}<button className="qn-btn qn-btn--primary qs-apply" onClick={() => setDrawer(false)}>Show {list.length} results</button></div></div>}
+      {drawer && <div className="qs-drawer" role="dialog" aria-label="Filters" onClick={() => setDrawer(false)}><div className="qs-drawer__box" onClick={(e) => e.stopPropagation()}>{side}<button className="mq-lk qs-apply" onClick={() => setDrawer(false)}>Show {list.length} results</button></div></div>}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   ScrollText, Archive, HardDrive, Library, Languages, Sparkles, UserRound, CalendarDays, Lightbulb, Compass,
   Link2, Hash, Code, Wrench, Feather, Mail, FileText, BookCopy, Send, ListChecks,
   Bot, Fingerprint, Copy, Check, Braces, AlertTriangle, Table2, GitCompare, ClipboardPaste, FileJson, Terminal, Cpu, Upload, Globe2, ScanSearch, Layers,
+  MessageCircleQuestion, Download,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAdmin, useTrackView } from '../lib/context';
@@ -18,6 +19,8 @@ import { copyToClipboard } from '../lib/richtext';
 import { siteOrigin } from '../lib/ai';
 import { AiLogoCycle } from '../components/AiBits';
 import { DykSection, DateBand } from '../components/Dyk';
+import { useQna } from './qna/parts';
+import { fmtDate } from './qna/parts';
 import '../styles/hgai.css';
 import { ReplicaAsk, ReplicaChat, ReplicaReply, ReplicaFind, ReplicaCollect } from '../components/AiReplica';
 
@@ -721,9 +724,14 @@ function DevCredit() {
 // Features
 // ---------------------------------------------------------------------------
 const FEATURES = [
-  { icon: BookOpen, title: 'Deep-linkable findings', body: 'Every heading is its own permanent, shareable page.' },
-  { icon: FolderOpen, title: 'Curated collections', body: 'Findings gathered by theme across authors.' },
-  { icon: Search, title: 'Search by meaning', body: 'Ask in Bangla or English — semantic search finds the passage, keyword search finds the exact words.' },
+  { icon: BookOpen, title: 'Deep-linkable findings', body: 'Every heading is its own permanent, shareable page, with a short ID you can paste anywhere.' },
+  { icon: FolderOpen, title: 'Curated collections', body: 'Findings gathered by theme across authors. Build your own and share or import it.' },
+  { icon: Search, title: 'Search by meaning', body: 'Ask in Bangla or English. Semantic search finds the passage, keyword search finds the exact words.' },
+  { icon: MessageCircleQuestion, title: 'QnA', body: 'Questions with answers from different scholars, grouped by ferka, with follow-ups that read like a conversation.' },
+  { icon: CalendarDays, title: 'Hijri calendar and events', body: "Today's Hijri date, a monthly calendar with event dots, and a banner for important days." },
+  { icon: Bot, title: 'AI Agent', body: 'Use ChatGPT or Claude to find findings across books, then paste the IDs back here.' },
+  { icon: Download, title: 'Export and endpoints', body: 'Download books and QnA as JSON or text, or point an AI tool at the site\'s endpoints.' },
+  { icon: Hash, title: 'Book and finding IDs', body: 'Every book and finding has an ID. Use Find by ID to jump straight to it.' },
   { icon: Bookmark, title: 'Private bookmarks', body: 'Stored only in your browser, never on a server.' },
   { icon: ShieldCheck, title: 'No accounts', body: 'Browse anonymously. Nothing to sign up for.' },
   { icon: Printer, title: 'Print-ready', body: 'Clean print layout with cover and source citation.' },
@@ -786,6 +794,54 @@ function ColChip({ cat }: { cat: Category }) {
 // ---------------------------------------------------------------------------
 // Landing
 // ---------------------------------------------------------------------------
+
+/** Newest books as a wrapping grid: 5 rows on wide screens, 4 on phones, then a "See all" button. */
+function NewestBooks({ books }: { books: Book[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(4);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const calc = () => setCols(Math.max(2, Math.floor((el.clientWidth + 14) / (110 + 14))));
+    calc();
+    const ro = new ResizeObserver(calc); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const rows = typeof window !== 'undefined' && window.innerWidth < 600 ? 4 : 5;
+  const n = cols * rows;
+  return (
+    <>
+      <div className="lnd-books-grid" ref={ref}>{books.slice(0, n).map(b => <BookCard key={b.id} book={b} />)}</div>
+      {books.length > n && <p className="lnd-seeall"><Link to="/books" className="lnd-seeall__btn">See all books <ArrowRight size={14} /></Link></p>}
+    </>
+  );
+}
+
+/** Latest main questions at a glance. */
+function RecentQuestions() {
+  const d = useQna();
+  const rows = React.useMemo(() => {
+    const ids = new Set(d.questions.map(x => x.id));
+    return d.questions.filter(x => x.visibility && (x.is_main || !x.parent_id || !ids.has(x.parent_id)))
+      .sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 6);
+  }, [d.questions]);
+  if (d.loading || !rows.length) return null;
+  const nAns = (id: string) => d.answers.filter(a => a.question_id === id && a.visibility).length;
+  return (
+    <RevealSection className="landing-section">
+      <div className="lnd-section-head">
+        <h2>Recent questions</h2>
+        <Link to="/qna" className="lnd-all-link">All <ArrowRight size={12} /></Link>
+      </div>
+      <ul className="lnd-rq">
+        {rows.map(x => {
+          const n = nAns(x.id); const t = d.topicById[x.topic_id || ''];
+          return <li key={x.id}><Link to={`/qna/q/${x.id}`}><span className="lnd-rq__t">{x.title}</span><span className="lnd-rq__m">{[fmtDate(x.created_at), n ? `${n} ${n === 1 ? 'answer' : 'answers'}` : 'no answer yet', t?.name].filter(Boolean).join(' · ')}</span></Link></li>;
+        })}
+      </ul>
+    </RevealSection>
+  );
+}
+
 export default function Landing() {
   const { isAdmin } = useAdmin();
   const [stats, setStats] = useState<{ books: number; categories: number; visitors: number } | null>(null);
@@ -804,7 +860,7 @@ export default function Landing() {
 
   useEffect(() => {
     getLiveStats().then(setStats).catch(() => setStats({ books: 0, categories: 0, visitors: 0 }));
-    listBooks({ includeHidden: false }).then(books => setRecentBooks(books.slice(0, 8)));
+    listBooks({ includeHidden: false }).then(books => setRecentBooks(books.slice(0, 60)));
     listCategories().then(cats => setCategories(cats.slice(0, 10)));
     getSiteSetting('shelf_quotes').then(q => { if (Array.isArray(q)) setQuotes(q); });
   }, []);
@@ -826,15 +882,12 @@ export default function Landing() {
           </div>
           <div className="hero-cta">
             <Link to="/books" className="cta-primary"><BookOpen size={16} /> Bookshelf</Link>
-            <Link to="/collections" className="cta-secondary"><FolderOpen size={16} /> Collections</Link>
+            <Link to="/qna" className="cta-qna"><MessageCircleQuestion size={16} /> QnA</Link>
+            <a href="/#ai-agents" className="cta-ai" onClick={(e) => { const el = document.getElementById('ai-agents'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }}><AiLogoCycle size={16} /> AI Agent</a>
           </div>
         </div>
         <div className="lnd-hero__right">
           <AnimatedHeroScene />
-          <a className="lnd-aibadge" href="/#ai-agents" onClick={(e) => { const el = document.getElementById('ai-agents'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }} aria-label="AI Agent ফিচার দেখুন">
-            <span className="lnd-aibadge__logo"><AiLogoCycle size={16} /></span>
-            <span className="lnd-aibadge__tx"><b>AI Agent</b></span>
-          </a>
         </div>
       </div>
 
@@ -866,14 +919,12 @@ export default function Landing() {
           <div className="hg-note"><CuratorNote /></div>
         </RevealSection>
 
-        {/* AI agent system (new) */}
-        <RevealSection id="ai-agents" className="landing-section hg-section hgai-section bn">
-          <p className="hg-eyebrow hgai-eyebrow"><Bot size={13} aria-hidden="true" /> AI Agent <em className="hgai-new">New</em></p>
+        {/* AI Agent: short pointer only */}
+        <RevealSection id="ai-agents" className="landing-section lnd-ai bn">
+          <p className="hg-eyebrow hgai-eyebrow"><Bot size={13} aria-hidden="true" /> AI Agent</p>
           <h2 className="hg-heading">ChatGPT বা Claude দিয়ে খুঁজুন</h2>
-          <p className="hg-intro">
-            কোনো topic নিয়ে কোন বইয়ে কী লেখা আছে, ChatGPT বা Claude দিয়ে খুঁজে নিন। AI যে ID দেবে সেটা এই সাইটের Search-এ Paste করলেই আসল হাদিস খুলে যাবে। পাঁচ ধাপে দেখে নিন।
-          </p>
-          <ReaderGuide steps={AI_STEPS} label="AI Agent কীভাবে ব্যবহার করবেন" variant="hgai" />
+          <p className="lnd-ai__p">কোন বইয়ে কী লেখা আছে, ChatGPT বা Claude দিয়ে খুঁজে নিন। কীভাবে করবেন আর কোন endpoint দিতে হবে, নিচের দুই page-এ আছে।</p>
+          <p className="lnd-ai__links"><Link to="/ai-integration">AI Integration <ArrowRight size={12} /></Link><Link to="/export">Export <ArrowRight size={12} /></Link></p>
         </RevealSection>
 
         {/* Newest books */}
@@ -883,11 +934,11 @@ export default function Landing() {
               <h2>Newest Books</h2>
               <Link to="/books" className="lnd-all-link">All <ArrowRight size={12} /></Link>
             </div>
-            <div className="lnd-books-row">
-              {recentBooks.map(b => <BookCard key={b.id} book={b} />)}
-            </div>
+            <NewestBooks books={recentBooks} />
           </RevealSection>
         )}
+
+        <RecentQuestions />
 
         {/* Collections */}
         {categories.length > 0 && (
@@ -985,6 +1036,29 @@ export default function Landing() {
 }
 
 const LANDING_CSS = `
+.lnd-ai{padding-top:1.6rem}
+.lnd-ai__p{margin:0 0 .6rem;color:var(--muted);line-height:1.9;max-width:60ch}
+.lnd-ai__links{display:flex;gap:1.4rem;margin:0}
+.lnd-ai__links a{display:inline-flex;align-items:center;gap:.3rem;color:var(--accent);text-decoration:none;border-bottom:1px dotted var(--accent);font-size:.9rem}
+
+.hero-cta a.cta-qna{background:#1f6f6a;color:#fff}.hero-cta a.cta-qna:hover{opacity:.88}
+.hero-cta a.cta-ai{position:relative;color:var(--fg);border:1px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(110deg,#7c5cff,#2fb5ff,#2fd4a0,#7c5cff) border-box;background-size:100% 100%,300% 100%;animation:lndAiSlide 5s linear infinite}
+.hero-cta a.cta-ai svg{animation:lndAiSpark 2.4s ease-in-out infinite}
+.hero-cta a.cta-ai:hover{box-shadow:0 0 0 4px color-mix(in srgb,#7c5cff 18%,transparent)}
+@keyframes lndAiSlide{to{background-position:0 0,300% 0}}
+@keyframes lndAiSpark{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.18) rotate(12deg)}}
+@media(prefers-reduced-motion:reduce){.hero-cta a.cta-ai,.hero-cta a.cta-ai svg{animation:none}}
+.lnd-books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:1.1rem .9rem;justify-items:center}
+.lnd-books-grid .lnd-book-card{width:110px}
+.lnd-seeall{margin:1.1rem 0 0;text-align:center}
+.lnd-seeall__btn{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem 1.3rem;border:1px solid var(--border);color:var(--fg);text-decoration:none;font-size:.88rem;font-weight:600}
+.lnd-seeall__btn:hover{border-color:var(--accent);color:var(--accent)}
+.lnd-rq{list-style:none;margin:0;padding:0}
+.lnd-rq a{display:block;padding:.7rem 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 12%,transparent);color:var(--fg);text-decoration:none}
+.lnd-rq a:hover .lnd-rq__t{color:var(--accent)}
+.lnd-rq__t{display:block;font-weight:600;line-height:1.5}
+.lnd-rq__m{display:block;font-size:.78rem;color:var(--muted)}
+
 .lnd-search { margin-top: 1.4rem; max-width: 520px; }
 .lnd-search-hint { font-size: .76rem; color: var(--muted); margin: .45rem 0 0; }
 @media(max-width:720px){ .landing-feature{ margin:0; padding:.6rem 0; } }

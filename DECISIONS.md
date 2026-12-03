@@ -109,3 +109,20 @@ Format: **Chosen** / Rejected / Why. (Options were compared by an independent re
 - Banner motion: slide-down + backdrop fade, staged fade-up of date, title, text and button, drifting glow, pulsing button, floating particles. All off under prefers-reduced-motion. Verified animation names are active in a real browser.
 - Sidebar load test with 162 topics, 222 tags, 48 people, 123 questions: filter works (11 hits for a prefix), "Show all" list scrolls inside a 360px box (page height 5115px -> 1072px), topic/tag selection filters the list, no console errors.
 - Manage > People: search by name, role or ferka (shown when more than 8 people), "No match" state, 20 per page with "Show more".
+
+## Round (5): minimal QnA, calendar, banner rules, landing, breadcrumbs
+
+- QnA redesigned minimal (R&D agent spec: type + whitespace + hairlines, no cards/pills/boxes). New `qna-min.css` + `mq-*` markup. List = plain rows (title + one meta line). Question page = title, meta line, rating, plain text actions; answers grouped by ferka with a small coloured label (4 muted tones only); follow-ups folded behind a "N follow-ups ▸" text toggle with one indent. Admin tools are one "⋯" menu plus "+ Add answer / + Ask follow-up" text links.
+- Rating exists only on the main question (answers have none).
+- QnA quote banner is plain text and swipeable (touch or drag) with dots; auto-rotates every 9s.
+- Events: no demo/preview any more. Banner shows for today's events, and for events marked "major" during the 3 days before. A visitor sees it again after 3 hours (per event and Hijri year), so events return every year.
+- Banner icons are custom per event: pick from a set, or paste emoji/text/SVG/image link; direction (up/down/left/right/sway) and amount are editable.
+- Hijri calendar on /events: 1 month on phones, 3 on wide screens, dots for events, tap a day for its events.
+- Landing: hero buttons Bookshelf, Collections, QnA (teal), AI Agent (animated). Newest books wrap in a grid (5 rows desktop, 4 phone) with "See all books". Recent questions block. "What's inside" lists the new features.
+- Book details show Book ID (short, click to copy the full ID).
+- Breadcrumbs sitewide via `lib/crumbs.tsx` (CrumbsProvider in Layout; pages can set a custom trail, others get one from the URL).
+
+## Round (5b)
+- Hero: Collections button removed (Bookshelf, QnA, AI Agent remain).
+- Landing AI Agent section reduced to a heading, one line and links to /ai-integration and /export (prompts and the 5-step guide removed from the landing page).
+- QnA quote banner is back to the original framed design (eyebrow, title, quote, Copy/Share, dots), now swipeable.

@@ -758,3 +758,10 @@ button.tiny { font-size: 0.7rem; }
   .site-nav .nav-search { display: none; }
   .site-nav nav a { font-size: .8rem; }
 }
+
+/* site-wide breadcrumb */
+.site-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:1080px;margin:0 auto;padding:.7rem 1.2rem 0;font-size:.8rem;color:var(--muted)}
+.site-crumbs a{color:var(--muted);text-decoration:none}.site-crumbs a:hover{color:var(--accent);text-decoration:underline}
+.site-crumbs b{color:var(--fg);font-weight:600;max-width:60ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media print{.site-crumbs{display:none}}
+@media(max-width:640px){.site-crumbs{padding:.6rem 1rem 0}}

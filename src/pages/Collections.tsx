@@ -10,6 +10,7 @@ import {
   addHeadingToCategory, getCategoryStatsMany, listCategoriesPage, listCategoryItemsPage, requestIndexing, updateCategory, uploadImage,
 } from '../lib/supabase';
 import { useAdmin, useTrackView } from '../lib/context';
+import { usePageCrumbs } from '../lib/crumbs';
 import { RichTextView, docToPlainText, copyToClipboard } from '../lib/richtext';
 import {
   StoredCollection, TEMP_ID, deleteLocal, exportJson, exportLocalStore, fetchLocalDetails, fetchLive, getStored, getTemp,
@@ -434,6 +435,7 @@ export function CategoryDetail() {
   const [noteEdit, setNoteEdit] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
+  usePageCrumbs(category ? [{ to: '/', label: 'Home' }, { to: '/collections', label: 'Collections' }, { label: category.name }] : null);
   const [catState, setCatState] = useState<'loading' | 'ready' | 'notfound' | 'error'>('loading');
   const [stats, setStats] = useState<CategoryStats | null>(null);
   const [items, setItems] = useState<CategoryHeadingDetail[]>([]);

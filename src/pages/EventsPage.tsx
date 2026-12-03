@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, Save, Eye, Check, Loader2, Pencil, X } from 'lucide-react';
+import { Plus, Trash2, Save, Check, Loader2, Pencil, X } from 'lucide-react';
 import { useAdmin } from '../lib/context';
-import { DykCard, HijriHero, UpcomingList } from '../components/Dyk';
-import { DykConfig, DykEvent, HIJRI_MONTHS_BN, MOOD_LABEL, Mood, PRESETS, bnNum, dateInfo, loadDyk, saveDyk, DEFAULT_CONFIG, presetOf, matchEvents, fetchHijri } from '../lib/dyk';
+import { DykCard, DykFx, FX_ICONS, HijriCalendar, HijriHero, UpcomingList } from '../components/Dyk';
+import { DykConfig, DykEvent, FxDir, HIJRI_MONTHS_BN, MOOD_LABEL, Mood, PRESETS, bnNum, dateInfo, loadDyk, saveDyk, DEFAULT_CONFIG, presetOf, matchEvents, fetchHijri } from '../lib/dyk';
 import '../styles/dyk.css';
 import '../styles/qna.css';
 
 const blank = (): DykEvent => ({
   id: 'ev-' + Math.random().toString(36).slice(2, 8), enabled: true, month: 1, day: 1, endDay: null, title: '', mood: 'joy', style: 'joy-gold',
-  heading: '', text: '', note: '', image: '', ctaLabel: '', ctaUrl: '', banner: { enabled: true, heading: '', text: '' }, splash: true,
+  heading: '', text: '', note: '', image: '', ctaLabel: '', ctaUrl: '', banner: { enabled: true, heading: '', text: '' }, splash: true, major: false, fxIcons: [], fxDir: 'up', fxCount: 14,
 });
 
 function EventForm({ ev, onSave, onCancel }: { ev: DykEvent; onSave: (e: DykEvent) => void; onCancel: () => void }) {
@@ -45,6 +45,18 @@ function EventForm({ ev, onSave, onCancel }: { ev: DykEvent; onSave: (e: DykEven
           <label>Banner text<input value={e.banner.text} onChange={(x) => set({ banner: { ...e.banner, text: x.target.value } })} /></label>
         </div>
       </fieldset>
+      <fieldset className="qn-fs">
+        <legend>Banner icons (floating)</legend>
+        <p className="qn-hint">Pick icons, or paste an emoji, text or SVG code, or an image link. Leave empty to use the style's own effect.</p>
+        <div className="qn-fxpick">{Object.keys(FX_ICONS).map((k) => { const I = FX_ICONS[k]; const on = (e.fxIcons || []).includes('icon:' + k); return <button key={k} type="button" className={on ? 'on' : ''} aria-pressed={on} aria-label={k} onClick={() => set({ fxIcons: on ? (e.fxIcons || []).filter((x) => x !== 'icon:' + k) : [...(e.fxIcons || []), 'icon:' + k] })}><I size={18} /></button>; })}</div>
+        <label>Paste emoji, text, SVG or image link (one per line)<textarea rows={2} value={(e.fxIcons || []).filter((x) => !x.startsWith('icon:')).join('\n')} onChange={(x) => set({ fxIcons: [...(e.fxIcons || []).filter((v) => v.startsWith('icon:')), ...x.target.value.split('\n').map((v) => v.trim()).filter(Boolean)] })} placeholder="🌙  ✨  https://…/logo.png  <svg …>" /></label>
+        <div className="qn-grid2">
+          <label>Direction<select value={e.fxDir || 'up'} onChange={(x) => set({ fxDir: x.target.value as FxDir })}>{(['up', 'down', 'left', 'right', 'drift'] as FxDir[]).map((d) => <option key={d} value={d}>{({ up: 'Float up', down: 'Fall down', left: 'Drift left', right: 'Drift right', drift: 'Hover and sway' } as Record<string, string>)[d]}</option>)}</select></label>
+          <label>How many ({e.fxCount || 14})<input type="range" min={4} max={40} value={e.fxCount || 14} onChange={(x) => set({ fxCount: +x.target.value })} /></label>
+        </div>
+        {(e.fxIcons || []).length > 0 && <div className={`qn-fxprev dyk-banner dyk-${presetOf(e.style).id}`}><DykFx fx="none" icons={e.fxIcons} dir={e.fxDir} count={e.fxCount} /></div>}
+      </fieldset>
+      <label className="qn-check"><input type="checkbox" checked={!!e.major} onChange={(x) => set({ major: x.target.checked })} /> Major event (banner also shows during the 3 days before)</label>
       <label className="qn-check"><input type="checkbox" checked={e.splash} onChange={(x) => set({ splash: x.target.checked })} /> Also apply effect on the splash screen</label>
       <label className="qn-check"><input type="checkbox" checked={e.enabled} onChange={(x) => set({ enabled: x.target.checked })} /> Enabled</label>
       <div className="qn-prev"><DykCard e={e} info={info} compact /></div>
@@ -81,8 +93,8 @@ export default function EventsPage() {
 
   return (
     <div className="qn-page">
-      <nav className="qn-crumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><b>Events</b></nav>
       <HijriHero info={info} admin={isAdmin} />
+      <HijriCalendar cfg={cfg} />
       <h2 className="qn-h2">Upcoming events</h2>
       <UpcomingList cfg={cfg} limit={8} admin={isAdmin} />
       {isAdmin && (
@@ -90,7 +102,6 @@ export default function EventsPage() {
           <label className="qn-inline">Hijri date adjustment (days)
             <select value={cfg.offset} onChange={(e) => persist({ ...cfg, offset: +e.target.value })}>{[-2, -1, 0, 1, 2].map((n) => <option key={n} value={n}>{n > 0 ? '+' : ''}{n}</option>)}</select>
           </label>
-          <button className="secondary" onClick={() => setEdit({ ...blank(), id: 'demo-' + Math.random().toString(36).slice(2, 6), title: 'Demo event', heading: 'এটি একটি demo event', text: 'আজকের হিজরি তারিখে দেখানো হচ্ছে।', month: info.hMonth, day: info.hDay, banner: { enabled: true, heading: 'Demo event', text: 'আজকের তারিখে দেখানো হচ্ছে' } })}>Demo for today</button>
           <button className="primary" onClick={() => setEdit(blank())}><Plus size={14} /> New event</button>
           {busy && <Loader2 size={15} className="spin" />}{msg && <span className="qn-msg">{msg}</span>}
         </div>
@@ -100,15 +111,15 @@ export default function EventsPage() {
       {matchEvents(cfg, info).length
         ? <><h2 className="qn-h2">Today's event</h2><div className="qn-evlist">{matchEvents(cfg, info).map((e) => <DykCard key={e.id} e={e} info={info} compact />)}</div></>
         : null}
-      <h2 className="qn-h2">All events and demos</h2>
-      <p className="qn-lead">Preview opens the home page with that event, banner included.</p>
+      {isAdmin && <>
+      <h2 className="qn-h2">All events</h2>
+      <p className="qn-lead">Events repeat every Hijri year automatically.</p>
       <div className="qn-evlist">
         {sorted.map((e) => (
           <div key={e.id} className={`qn-ev${e.enabled ? '' : ' off'}`}>
             <DykCard e={e} info={info} compact />
             <div className="qn-evbar">
               <span>{bnNum(e.day)}{e.endDay ? `–${bnNum(e.endDay)}` : ''} {HIJRI_MONTHS_BN[e.month - 1]} · {MOOD_LABEL[e.mood].split(' ')[0]} · {presetOf(e.style).label}</span>
-              <a className="secondary" href={`/?dyk=${e.id}`}><Eye size={13} /> Preview</a>
               {isAdmin && <>
                 <button className="secondary" onClick={() => setEdit(e)}><Pencil size={13} /> Edit</button>
                 <button className="secondary" onClick={() => upsert({ ...e, enabled: !e.enabled })}>{e.enabled ? 'Disable' : 'Enable'}</button>
@@ -118,6 +129,7 @@ export default function EventsPage() {
           </div>
         ))}
       </div>
+      </>}
       {isAdmin && <button className="secondary" onClick={() => { if (confirm('Reset all events to the built-in defaults?')) persist(DEFAULT_CONFIG); }}><Save size={13} /> Reset to defaults</button>}
     </div>
   );

@@ -19,6 +19,7 @@ import { RichEditor } from '../components/Editor';
 import { BookExportBar } from '../lib/bookExport';
 import { AnalyzeWithAI } from '../components/AiBits';
 import { AddToCollectionMenu, BookFind } from '../components/BookTools';
+import { usePageCrumbs } from '../lib/crumbs';
 import {
   clearHighlight, findPassageRange, findTermRanges, highlightApiSupported, paintHighlight, splitTerms,
 } from '../lib/highlight';
@@ -731,6 +732,8 @@ function BookPageInner() {
   const { bookmarks } = usePrefs();
 
   const [book, setBook] = useState<Book | null>(null);
+  const [bidCopied, setBidCopied] = useState(false);
+  usePageCrumbs(book ? [{ to: '/', label: 'Home' }, { to: '/books', label: 'Bookshelf' }, { label: book.title }] : null);
   const [bookState, setBookState] = useState<'loading' | 'ready' | 'notfound' | 'error'>('loading');
   const [index, setIndex] = useState<HeadingIndexRow[]>([]);
   const [indexState, setIndexState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -1131,6 +1134,7 @@ function BookPageInner() {
             {book.publisher && <div><dt>Publisher</dt><dd>{book.publisher}</dd></div>}
             {book.base_language && <div><dt>Language</dt><dd>{book.base_language}</dd></div>}
             <div><dt>Findings</dt><dd>{indexState === 'ready' ? index.length : '…'}</dd></div>
+            <div><dt>Book ID</dt><dd><button type="button" className="bp-bid" title="Copy the full book ID" onClick={async () => { try { await navigator.clipboard.writeText(book.id); setBidCopied(true); setTimeout(() => setBidCopied(false), 1500); } catch { window.prompt('Book ID:', book.id); } }}><code>{book.id.slice(0, 8)}</code> {bidCopied ? 'Copied' : 'Copy'}</button></dd></div>
           </dl>
           <BookExportBar book={book} extra={<AnalyzeWithAI slug={book.slug} title={book.title} />} />
           <SourceLinks links={book.source_links || []} />
@@ -1307,6 +1311,9 @@ function BookPageInner() {
 // ---------------------------------------------------------------------------
 
 const BOOK_PAGE_CSS = `
+.bp-bid{display:inline-flex;gap:.45rem;align-items:center;padding:0;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.bp-bid code{font:12px ui-monospace,Menlo,monospace;color:var(--fg)}
+.bp-bid:hover{color:var(--accent)}
 /* ── Header ───────────────────────── */
 .book-page .bp-header { display: flex; gap: 1.8rem; align-items: flex-start; margin-bottom: 1.4rem; }
 .book-page .bp-cover { flex: 0 1 auto; max-width: 42%; padding: 0; border: none; background: none; cursor: zoom-in; display: block; }

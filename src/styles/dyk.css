@@ -123,3 +123,47 @@
 @keyframes dykGlow{from{transform:translate(-4%,-3%) scale(1)}to{transform:translate(5%,4%) scale(1.12)}}
 @keyframes dykPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--d-ac) 45%,transparent)}50%{box-shadow:0 0 0 12px transparent}}
 @media(prefers-reduced-motion:reduce){.dyk-banner__in>*{opacity:1;transform:none;animation:none!important}.dyk-banner::before{animation:none}}
+
+/* ---- custom floating icons (set per event) ---- */
+.dyk-fx--custom i{display:inline-grid;place-items:center;line-height:1;color:var(--d-ac)}
+.dyk-fx--custom i img{width:1em;height:1em;object-fit:contain;display:block}
+.dyk-fx--custom i svg{display:block}
+.dyk-fxd--up i{animation:fxUp linear infinite}
+.dyk-fxd--down i{animation:fxDown linear infinite}
+.dyk-fxd--left i{animation:fxLeft linear infinite}
+.dyk-fxd--right i{animation:fxRight linear infinite}
+.dyk-fxd--drift i{animation:dykFloat ease-in-out infinite}
+@keyframes fxUp{from{transform:translateY(60px) rotate(0);opacity:0}15%{opacity:.8}to{transform:translateY(-320px) rotate(30deg);opacity:0}}
+@keyframes fxDown{from{transform:translateY(-60px) rotate(0);opacity:0}15%{opacity:.8}to{transform:translateY(340px) rotate(-30deg);opacity:0}}
+@keyframes fxLeft{from{transform:translateX(120px);opacity:0}15%{opacity:.8}to{transform:translateX(-420px);opacity:0}}
+@keyframes fxRight{from{transform:translateX(-120px);opacity:0}15%{opacity:.8}to{transform:translateX(420px);opacity:0}}
+
+/* ---- Hijri month calendar ---- */
+.hc{margin:1.2rem 0 1.6rem}
+.hc-nav{display:flex;justify-content:flex-end;align-items:center;gap:.4rem;margin-bottom:.5rem}
+.hc-nav button{display:grid;place-items:center;min-width:34px;height:34px;padding:0 .5rem;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;font:inherit;font-size:.8rem}
+.hc-nav button:hover{border-color:var(--accent);color:var(--accent)}
+.hc-grid{display:grid;grid-template-columns:1fr;gap:1.4rem}
+@media(min-width:900px){.hc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hc-month h3{margin:0 0 .4rem;font-size:1.05rem;display:flex;flex-direction:column;gap:.1rem;line-height:1.4}
+.hc-month h3 small{font-size:.72rem;font-weight:400;color:var(--muted)}
+.hc-wd,.hc-days{display:grid;grid-template-columns:repeat(7,1fr)}
+.hc-wd span{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;padding:.25rem 0}
+.hc-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;aspect-ratio:1/.92;border:0;border-top:1px solid var(--border);background:transparent;color:var(--fg);font:inherit;cursor:default;padding:0}
+.hc-d b{font-size:1rem;font-weight:600;line-height:1.2}
+.hc-d small{font-size:.6rem;color:var(--muted);line-height:1}
+.hc-d.has-ev{cursor:pointer}
+.hc-d.has-ev:hover,.hc-d.is-sel{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.hc-d.is-today{background:var(--accent);color:#fff}
+.hc-d.is-today small{color:rgba(255,255,255,.8)}
+.hc-d i{position:absolute;bottom:3px;display:flex;gap:3px}
+.hc-d u{width:5px;height:5px;border-radius:50%;background:var(--d-ac,var(--accent));text-decoration:none;display:block}
+.hc-d.is-today u{background:#fff}
+.hc-pick{list-style:none;margin:.9rem 0 0;padding:.6rem 0 0;border-top:1px solid var(--border);display:grid;gap:.4rem}
+.hc-pick li{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.hc-pick span{color:var(--muted);font-size:.85rem}
+.qn-fxpick{display:flex;flex-wrap:wrap;gap:.3rem;margin:.4rem 0}
+.qn-fxpick button{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}
+.qn-fxpick button.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.qn-fxprev{position:relative!important;height:110px!important;min-height:0!important;transform:none!important;box-shadow:none!important;margin-top:.5rem;border:1px solid var(--border)}
+@media(max-width:899px){.hc-month:nth-child(n+2){display:none}}
