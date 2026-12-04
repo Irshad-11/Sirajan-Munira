@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { DykFx, splashFx } from './Dyk';
+import { setSplashState } from '../lib/splashGate';
 
 // Intro shown when the app opens: animated sketch logo on white, then the
 // credit line "Developer | Maintenance — Irshad Hossain".
@@ -33,10 +34,11 @@ function shouldShow(): boolean {
 }
 
 export function Splash() {
-  const [show, setShow] = useState(shouldShow);   // decided on first render => no content flash
+  const [show, setShow] = useState(() => { const v = shouldShow(); setSplashState(v ? 'showing' : 'done'); return v; });   // decided on first render => no content flash
   const [leaving, setLeaving] = useState(false);
   const [fx] = useState(splashFx);
 
+  useEffect(() => { if (!show) setSplashState('done'); }, [show]);
   useEffect(() => {
     if (!show) return;
     try { sessionStorage.setItem(SEEN_KEY, '1'); } catch {}
@@ -83,7 +85,7 @@ export function Splash() {
           <span className="sm-splash__underline" aria-hidden="true" />
         </div>
       </div>
-      <p className="sm-splash__ver">v08.26.34</p>
+      <p className="sm-splash__ver">v10.26.34</p>
     </div>
   );
 }

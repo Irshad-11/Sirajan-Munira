@@ -15,7 +15,16 @@ export interface QQuestion {
   id: string; title: string; description: RichDoc | null; topic_id: string | null; tag_ids: string[]; links: QLink[]; sources: QLink[];
   visibility: boolean; pinned: boolean; search_text: string; created_at: string; updated_at: string;
   parent_id: string | null; parent_answer_id: string | null; asked_to: string[]; is_main: boolean;
+  /** 1–5, set by the admin only (migration 20261204_qna_importance.sql). Null = not set. */
+  importance?: number | null;
+  /** Supporting files/links for this thread (not sources). Migration 20261205_qna_v3.sql. */
+  attachments?: QAttachment[] | null;
 }
+export type AttachKind = 'document' | 'image' | 'link' | 'media';
+export interface QAttachment { id: string; label: string; url: string; kind: AttachKind; note?: string; size?: number | null; added_at?: string }
+/** Admin-only reminder of a possible follow-up (table qna_planned). asked_id = the real follow-up once asked. */
+export interface QPlanned { id: string; question_id: string; title: string; person_id: string | null; asked_id: string | null; done_at: string | null; created_at: string }
+export interface QNote { id: string; body: string; question_id: string | null; status: 'open' | 'used' | 'archived'; pinned: boolean; created_at: string; updated_at: string }
 export interface AnswerMeta { designation?: string; ferka?: string; answered_on?: string; medium?: string }
 export interface QAnswer {
   id: string; question_id: string; person_id: string | null; content: RichDoc | null; sources: QLink[];
@@ -23,7 +32,6 @@ export interface QAnswer {
   meta: AnswerMeta;
 }
 export interface QHistory { id: string; entity: 'question' | 'answer' | 'person'; entity_id: string; action: string; snapshot: any; changed_at: string }
-export interface RatingStat { target_type: 'question' | 'answer'; target_id: string; votes: number; average: number }
 
 const slugify = (s: string) => (s.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/^-|-$/g, '') || 'item') + '-' + Math.random().toString(36).slice(2, 6);
 
@@ -56,31 +64,9 @@ export async function getPerson(slugOrId: string): Promise<QPerson | null> {
   const { data } = await supabase.from('qna_people').select('*').eq(col, slugOrId).maybeSingle();
   return (data as QPerson) || null;
 }
-export async function listRatingStats(): Promise<Record<string, RatingStat>> {
-  const { data } = await supabase.from('qna_rating_stats').select('*');
-  const out: Record<string, RatingStat> = {};
-  (data || []).forEach((r: any) => { out[`${r.target_type}:${r.target_id}`] = { ...r, average: Number(r.average) }; });
-  return out;
-}
 export async function listHistory(entity: string, id: string): Promise<QHistory[]> {
   const { data } = await supabase.from('qna_history').select('*').eq('entity', entity).eq('entity_id', id).order('changed_at', { ascending: false });
   return (data || []) as QHistory[];
-}
-
-// ---------------------------------------------------------------------------
-// Visitor rating (one vote per browser, can be changed)
-// ---------------------------------------------------------------------------
-const VKEY = 'sm_qna_visitor';
-export function visitorId(): string {
-  try { let v = localStorage.getItem(VKEY); if (!v) { v = (crypto.randomUUID?.() || String(Math.random()).slice(2)); localStorage.setItem(VKEY, v); } return v; }
-  catch { return 'anon'; }
-}
-const MYKEY = 'sm_qna_my_ratings';
-export const myRatings = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(MYKEY) || '{}'); } catch { return {}; } };
-export async function rate(type: 'question' | 'answer', id: string, stars: number) {
-  const { error } = await supabase.rpc('qna_rate', { p_type: type, p_id: id, p_visitor: visitorId(), p_stars: stars });
-  if (error) throw error;
-  try { const m = myRatings(); m[`${type}:${id}`] = stars; localStorage.setItem(MYKEY, JSON.stringify(m)); } catch { /* ignore */ }
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +84,7 @@ export async function saveQuestion(input: Partial<QQuestion> & { title: string }
     parent_id: input.parent_id || null, parent_answer_id: input.parent_answer_id || null, asked_to: input.asked_to || [], is_main: input.is_main ?? !input.parent_id,
     search_text: qText(input.title, input.description ?? null), updated_at: new Date().toISOString(),
   };
+  if (input.importance != null) row.importance = input.importance;   // only sent when set, so the app still works before the importance migration
   if (input.id) {
     const { data, error } = await supabase.from('qna_questions').update(row).eq('id', input.id).select().single();
     if (error) throw error; if (before) await logHistory('question', input.id, 'update', before); return data as QQuestion;
@@ -126,6 +113,58 @@ export async function deleteAnswer(a: QAnswer) {
   const { error } = await supabase.from('qna_answers').delete().eq('id', a.id); if (error) throw error;
   await logHistory('answer', a.id, 'delete', a);
 }
+/** Admin-only importance (1–5, or null to clear). Visitors only see it. */
+export async function setImportance(q: QQuestion, value: number | null) {
+  const { error } = await supabase.from('qna_questions').update({ importance: value, updated_at: new Date().toISOString() }).eq('id', q.id);
+  if (error) throw new Error(/importance/.test(error.message) ? 'Run supabase/migrations/20261204_qna_importance.sql once, then try again.' : error.message);
+  await logHistory('question', q.id, 'importance', q);
+}
+const V3 = 'Run supabase/migrations/20261205_qna_v3.sql once in Supabase, then try again.';
+/** Saves only the given jsonb fields of a question (attachments / planned follow-ups). */
+export async function patchQuestion(q: QQuestion, patch: Pick<QQuestion, 'attachments'>, action = 'update') {
+  const { error } = await supabase.from('qna_questions').update(patch).eq('id', q.id);
+  if (error) throw new Error(/attachments|column/.test(error.message) ? V3 : error.message);
+  if (action !== 'silent') await logHistory('question', q.id, action, q);
+}
+export const newId = () => (crypto as any).randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36);
+export function guessKind(url: string, mime?: string): AttachKind {
+  const u = url.toLowerCase(); const m = (mime || '').toLowerCase();
+  if (m.startsWith('image/') || /\.(png|jpe?g|gif|webp|avif|svg)(\?|$)/.test(u)) return 'image';
+  if (m.startsWith('audio/') || m.startsWith('video/') || /\.(mp3|m4a|wav|ogg|mp4|webm|mov)(\?|$)/.test(u) || /youtu\.?be|vimeo|soundcloud/.test(u)) return 'media';
+  if (m.includes('pdf') || m.includes('document') || m.includes('text') || /\.(pdf|docx?|xlsx?|pptx?|txt|md|epub|odt|csv)(\?|$)/.test(u)) return 'document';
+  return 'link';
+}
+
+// Planned follow-ups (table qna_planned, admin-only)
+export async function listPlanned(): Promise<QPlanned[]> {
+  const { data, error } = await supabase.from('qna_planned').select('*').order('created_at', { ascending: true });
+  if (error) return [];   // table missing (migration not run) or not admin: just show none
+  return (data || []) as QPlanned[];
+}
+export async function savePlanned(p: Partial<QPlanned> & { question_id: string; title: string }): Promise<QPlanned> {
+  const row: any = { question_id: p.question_id, title: p.title.trim(), person_id: p.person_id ?? null, asked_id: p.asked_id ?? null, done_at: p.done_at ?? null };
+  const q = p.id ? supabase.from('qna_planned').update(row).eq('id', p.id) : supabase.from('qna_planned').insert(row);
+  const { data, error } = await q.select().single();
+  if (error) throw new Error(/qna_planned|relation|schema cache/.test(error.message) ? V3 : error.message);
+  return data as QPlanned;
+}
+export async function deletePlanned(id: string) { const { error } = await supabase.from('qna_planned').delete().eq('id', id); if (error) throw error; }
+
+// Admin quick notes (table qna_notes, admin-only)
+export async function listNotes(): Promise<QNote[]> {
+  const { data, error } = await supabase.from('qna_notes').select('*').order('updated_at', { ascending: false });
+  if (error) throw new Error(/qna_notes|relation|schema cache/.test(error.message) ? V3 : error.message);
+  return (data || []) as QNote[];
+}
+export async function saveNote(n: Partial<QNote> & { body: string }): Promise<QNote> {
+  const row: any = { body: n.body, question_id: n.question_id ?? null, status: n.status || 'open', pinned: !!n.pinned, updated_at: new Date().toISOString() };
+  const q = n.id ? supabase.from('qna_notes').update(row).eq('id', n.id) : supabase.from('qna_notes').insert(row);
+  const { data, error } = await q.select().single();
+  if (error) throw new Error(/qna_notes|relation|schema cache/.test(error.message) ? V3 : error.message);
+  return data as QNote;
+}
+export async function deleteNote(id: string) { const { error } = await supabase.from('qna_notes').delete().eq('id', id); if (error) throw error; }
+
 export async function setFlag(table: 'qna_questions' | 'qna_answers', id: string, patch: { visibility?: boolean; pinned?: boolean; is_main?: boolean }, before: any) {
   const { error } = await supabase.from(table).update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id); if (error) throw error;
   await logHistory(table === 'qna_questions' ? 'question' : 'answer', id, 'visibility', before);

@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Copy, Check, ExternalLink, ArrowUpRight, Link2, UserRound, ChevronRight } from 'lucide-react';
-import { QPerson, QTag, QTopic, QQuestion, QAnswer, QLink, RatingStat, listPeople, listTopics, listTags, listQuestions, listAnswers, listRatingStats, linkTarget, myRatings, rate } from '../../lib/qna';
+import { Copy, Check, ExternalLink, ArrowUpRight, Link2, UserRound, BookOpen, Globe } from 'lucide-react';
+import { QPerson, QTag, QTopic, QQuestion, QAnswer, QLink, listPeople, listTopics, listTags, listQuestions, listAnswers, linkTarget } from '../../lib/qna';
 import { copyToClipboard } from '../../lib/richtext';
 import { usePageCrumbs } from '../../lib/crumbs';
 import '../../styles/qna.css';
@@ -9,17 +9,17 @@ import '../../styles/qna-min.css';
 
 const FERKA_COLORS = ['#3f6b5a', '#8a4b4b', '#4f5f86', '#8a7a4a'];
 export interface QnaData {
-  loading: boolean; error: string; people: QPerson[]; topics: QTopic[]; tags: QTag[]; questions: QQuestion[]; answers: QAnswer[]; stats: Record<string, RatingStat>;
+  loading: boolean; error: string; people: QPerson[]; topics: QTopic[]; tags: QTag[]; questions: QQuestion[]; answers: QAnswer[];
   kids: Record<string, QQuestion[]>; ferkaOf: (a: QAnswer) => string; ferkaColor: (name: string) => string; ferkaList: string[]; rootOf: (q: QQuestion) => QQuestion; personById: Record<string, QPerson>; topicById: Record<string, QTopic>; tagById: Record<string, QTag>; reload: () => Promise<void>;
 }
 
 /** One shared loader for the list page, question page, profile pages. */
 export function useQna(): QnaData {
-  const [s, setS] = useState({ loading: true, error: '', people: [] as QPerson[], topics: [] as QTopic[], tags: [] as QTag[], questions: [] as QQuestion[], answers: [] as QAnswer[], stats: {} as Record<string, RatingStat> });
+  const [s, setS] = useState({ loading: true, error: '', people: [] as QPerson[], topics: [] as QTopic[], tags: [] as QTag[], questions: [] as QQuestion[], answers: [] as QAnswer[] });
   const load = useCallback(async () => {
     try {
-      const [people, topics, tags, questions, answers, stats] = await Promise.all([listPeople(), listTopics(), listTags(), listQuestions(), listAnswers(), listRatingStats().catch(() => ({}))]);
-      setS({ loading: false, error: '', people, topics, tags, questions, answers, stats });
+      const [people, topics, tags, questions, answers] = await Promise.all([listPeople(), listTopics(), listTags(), listQuestions(), listAnswers()]);
+      setS({ loading: false, error: '', people, topics, tags, questions, answers });
     } catch (e: any) { setS((x) => ({ ...x, loading: false, error: e?.message || 'Could not load' })); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -52,24 +52,61 @@ export function Avatar({ p, size = 40 }: { p?: QPerson | null; size?: number }) 
     : <span className="qn-av qn-av--ph" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{init || <UserRound size={size * 0.5} />}</span>;
 }
 
-export function Stars({ value, votes, id, type, onRated }: { value?: number; votes?: number; id: string; type: 'question' | 'answer'; onRated?: () => void }) {
-  const mine = myRatings()[`${type}:${id}`] || 0;
-  const [hover, setHover] = useState(0);
-  const [my, setMy] = useState(mine);
-  const [err, setErr] = useState('');
-  const shown = hover || my || Math.round(value || 0);
-  const go = async (n: number) => { setMy(n); setErr(''); try { await rate(type, id, n); onRated?.(); } catch { setErr('Rating not saved'); setMy(mine); } };
+/** Admin-set importance, read-only for visitors: one star filled value/5, with the number. */
+export function Importance({ value, label = false }: { value?: number | null; label?: boolean }) {
+  const id = useId().replace(/:/g, '');
+  if (!value) return null;
+  const w = (24 * Math.max(0, Math.min(5, value))) / 5;
+  const star = 'M12 2.6l2.8 6.1 6.6.7-4.9 4.5 1.4 6.5L12 17.1l-5.9 3.3 1.4-6.5L2.6 9.4l6.6-.7z';
   return (
-    <span className="qn-stars" title={my ? `Your rating: ${my}/5` : 'Rate this'}>
-      <span role="radiogroup" aria-label="Rating out of 5">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={my === n} aria-label={`${n} star`} className={n <= shown ? 'on' : ''}
-            onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(0)} onClick={() => go(n)}><Star size={14} fill={n <= shown ? 'currentColor' : 'none'} /></button>
-        ))}
-      </span>
-      <small>{votes ? `${Number(value).toFixed(1)} · ${votes}` : 'Rate this'}</small>
-      {err && <small className="qn-err">{err}</small>}
+    <span className="mq-imp" title={`Importance ${value} of 5`} aria-label={`Importance ${value} of 5`} role="img">
+      {label && <span className="mq-imp__l">Importance</span>}
+      <svg className="mq-imp__s" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <defs><clipPath id={`st${id}`}><rect x="0" y="0" width={w} height="24" /></clipPath></defs>
+        <path d={star} className="mq-imp__bg" />
+        <path d={star} className="mq-imp__fg" clipPath={`url(#st${id})`} />
+      </svg>
+      <span className="mq-imp__n">{value}<small>/5</small></span>
     </span>
+  );
+}
+
+/** Overlapping small avatars (people who answered). */
+export function AvatarStack({ people, size = 22, max = 5 }: { people: QPerson[]; size?: number; max?: number }) {
+  if (!people.length) return null;
+  const extra = people.length - max;
+  return (
+    <span className="mq-stack" aria-hidden="true">
+      {people.slice(0, max).map((p) => <Avatar key={p.id} p={p} size={size} />)}
+      {extra > 0 && <span className="mq-stack__more" style={{ width: size, height: size }}>+{extra}</span>}
+    </span>
+  );
+}
+
+/** Shows the first part of long content with a "Read more" link; short content is shown whole. */
+export function Clamp({ children, lines = 6, more = 'Read more', less = 'Show less', className = '' }: { children: React.ReactNode; lines?: number; more?: string; less?: string; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  const max = `${lines * 1.8}em`;
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const check = () => { if (!open) setLong(el.scrollHeight > el.clientHeight + 4); };
+    check();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null; ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [open, children]);
+  return (
+    <div className={`mq-clamp${long && !open ? ' is-cut' : ''} ${className}`}>
+      <div ref={ref} className="mq-clamp__in" style={open ? undefined : { maxHeight: max }}>{children}</div>
+      {(long || open) && <button ref={btn} type="button" className="mq-lk mq-clamp__btn" aria-expanded={open} onClick={() => {
+        if (!open) { setOpen(true); return; }
+        setOpen(false);
+        // Collapsing: keep the reader where the text is cut, instead of leaving them far below.
+        requestAnimationFrame(() => { const b = btn.current; if (!b) return; const r = b.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); });
+      }}>{open ? less : more}</button>}
+    </div>
   );
 }
 
@@ -87,19 +124,35 @@ export function IdChip({ id, plain }: { id: string; plain?: boolean }) {
 }
 
 /** Clickable buttons for linked findings / outside links. */
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+/** Sources and related links as a small numbered list, so they stand out from the text. */
 export function LinkButtons({ links, kind = 'link' }: { links: QLink[]; kind?: 'link' | 'source' }) {
-  if (!links?.length) return null;
+  const items = (links || []).filter((l) => l.url || l.heading_id);
+  if (!items.length) return null;
   return (
-    <div className={`qn-links qn-links--${kind}`}>
-      {links.filter((l) => l.url || l.heading_id).map((l, i) => {
-        const t = linkTarget(l);
-        const label = l.label || (t.external ? t.href.replace(/^https?:\/\//, '') : 'Finding');
-        return t.external
-          ? <a key={i} className="qn-lbtn" href={t.href} target="_blank" rel="noopener noreferrer">{label} <ExternalLink size={12} /></a>
-          : <Link key={i} className="qn-lbtn" to={t.href}>{label} <ArrowUpRight size={12} /></Link>;
-      })}
+    <div className={`mq-src mq-src--${kind}${items.length === 1 ? ' is-one' : ''}`}>
+      <span className="mq-src__h">{kind === 'source' ? (items.length > 1 ? 'Sources' : 'Source') : 'Related'}</span>
+      <ol>
+        {items.map((l, i) => {
+          const t = linkTarget(l);
+          const h = t.external ? host(t.href) : '';
+          const label = l.label || (t.external ? h || t.href : 'Finding');
+          const Icon = t.external ? Globe : BookOpen;
+          const inner = <><Icon size={13} aria-hidden="true" className="mq-src__i" /><span className="mq-src__l">{label}</span>{h && h !== label && <small>{h}</small>}</>;
+          return <li key={i}>{t.external ? <a href={t.href} target="_blank" rel="noopener noreferrer">{inner}</a> : <Link to={t.href}>{inner}</Link>}</li>;
+        })}
+      </ol>
     </div>
   );
+}
+
+// "⋯" menus are <details>: close them on an outside tap, on Escape, and after choosing an item.
+if (typeof document !== 'undefined' && !(window as any).__mqMenus) {
+  (window as any).__mqMenus = true;
+  const closeAll = (except?: Node | null) => document.querySelectorAll('details.qn-menu[open]').forEach((d) => { if (!except || !d.contains(except)) d.removeAttribute('open'); });
+  document.addEventListener('pointerdown', (e) => closeAll(e.target as Node), true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+  document.addEventListener('click', (e) => { const el = (e.target as Element)?.closest?.('.qn-menu__box button, .qn-menu__box a'); if (el) el.closest('details')?.removeAttribute('open'); });
 }
 
 export const fmtDate = (iso: string) => {

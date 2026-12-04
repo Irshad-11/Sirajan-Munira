@@ -7,7 +7,7 @@ import {
   renderLlms, renderOpenApi, qualityReport, exampleFindings, searchFindings, verifyText,
 } from './_lib/core.js';
 import * as docs from './_lib/docs.js';
-import { renderBookMd, renderBookMeta, bulkZip, loadQna, qnaIndexTsv, qnaQuestionTxt, qnaFullTxt } from './_lib/extra.js';
+import { renderBookMd, renderBookMeta, bulkZip, loadQna, qnaIndexTsv, qnaQuestionTxt, qnaFullTxt, qnaThread, qnaThreadTxt, qnaThreadMd, qnaAiGuide } from './_lib/extra.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const CACHE = 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600';
@@ -86,6 +86,12 @@ export default async function handler(req, res) {
         if (p.format === 'json') return out(JSON.stringify(m, null, 1), JSONT);
         return out(qnaFullTxt(m));
       }
+      case 'qnathread': {
+        const t = qnaThread(await loadQna(site), p.id);
+        if (!t) throw new HttpError(404, 'No public question with that ID.');
+        return p.format === 'json' ? out(JSON.stringify(t, null, 1), JSONT) : p.format === 'md' ? out(qnaThreadMd(t), 'text/markdown; charset=utf-8') : out(qnaThreadTxt(t));
+      }
+      case 'qna-ai': return out(qnaAiGuide(site));
       case 'part': { const m = await loadBook(p.slug, site); return out(renderBookPart(m, site, num(p.n)).text, TEXT, { 'X-Content-Version': m.version.content_version }); }
       case 'bindex': { const m = await loadBook(p.slug, site); return out(renderIndexPart(m, site, num(p.n), await neighborBookUrl(site, m.book.id, 'index')), TSV, { 'X-Content-Version': m.version.content_version }); }
       case 'bkeywords': { const m = await loadBook(p.slug, site); return out(renderKeywordsPart(m, site, num(p.n), await neighborBookUrl(site, m.book.id, 'keywords')), TSV, { 'X-Content-Version': m.version.content_version }); }

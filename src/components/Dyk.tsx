@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { X, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Star, Moon, Sun, Heart, Flower2, Sparkles, Lamp, Leaf, Cloud, Droplet, BookOpen, Gift, Bell, Feather, Flame, Snowflake, Gem, type LucideIcon } from 'lucide-react';
-import { DykEvent, DateInfo, Fx, FxDir, bnNum, presetOf, useDyk, todaysEventSync, dateInfo, bannerEvents, bannerDue, markBannerSeen, hijriMonths, HIJRI_MONTHS_BN, HIJRI_MONTHS_EN, DykConfig, upcomingEvents, gregLongEn, gregShortEn } from '../lib/dyk';
+import { DykEvent, DateInfo, Fx, FxDir, bnNum, presetOf, useDyk, todaysEventSync, dateInfo, bannerEvents, bannerDue, markBannerSeen, hijriMonths, gregMonths, HIJRI_MONTHS_BN, HIJRI_MONTHS_EN, DykConfig, upcomingEvents, gregLongEn, gregShortEn } from '../lib/dyk';
+import { afterSplash } from '../lib/splashGate';
 import '../styles/dyk.css';
+
+/** The banner waits this long after the splash screen is gone (or after the page opens when there is no splash). */
+const BANNER_DELAY_MS = 2500;
 
 const N: Record<Fx, number> = { stars: 16, crescents: 7, petals: 14, lanterns: 8, ash: 22, dust: 18, rain: 26, none: 0 };
 const GLYPH: Partial<Record<Fx, string>> = { stars: '✦', crescents: '☪', petals: '❀', lanterns: '●' };
@@ -96,8 +100,11 @@ export function DykBanner() {
   useEffect(() => {
     if (!e || !key || !bannerDue(key)) return;
     setGone(false);
-    const t = window.setTimeout(() => { setShown(true); markBannerSeen(key); }, 900);
-    return () => window.clearTimeout(t);
+    let t = 0;
+    // a reader who arrives on a link to one answer / follow-up (#a-…, #q-…) should land on it, not on a banner
+    if (/^#[aq]-/.test(window.location.hash)) return;
+    const off = afterSplash(() => { t = window.setTimeout(() => { if (/^#[aq]-/.test(window.location.hash)) return; setShown(true); markBannerSeen(key); }, BANNER_DELAY_MS); });
+    return () => { off(); window.clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nav = useNavigate();
@@ -196,38 +203,65 @@ export function DateBand() {
 }
 
 
-/** Hijri month calendar: 1 month on phones, 3 on wide screens. Dots mark events. */
+/** Month calendar. Two views: Hijri (main) with the English date small, or English (main) with the Hijri date small.
+ *  The choice is remembered. 1 month on phones, 3 on wide screens. Event days are filled with a light colour. */
+type CalView = 'hijri' | 'greg';
+const CAL_VIEW = 'sm_cal_view';
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const enDay = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric' }).format(d);
 export function HijriCalendar({ cfg }: { cfg: DykConfig }) {
+  const [view, setViewS] = useState<CalView>(() => { try { return localStorage.getItem(CAL_VIEW) === 'greg' ? 'greg' : 'hijri'; } catch { return 'hijri'; } });
+  const setView = (v: CalView) => { setViewS(v); setFrom(0); setPick(null); try { localStorage.setItem(CAL_VIEW, v); } catch { /* ignore */ } };
   const [from, setFrom] = useState(0);
-  const [pick, setPick] = useState<{ y: number; m: number; d: number } | null>(null);
-  const months = React.useMemo(() => hijriMonths(cfg, from, 3), [cfg, from]);
-  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const sel = pick && months.find((m) => m.year === pick.y && m.month === pick.m)?.days.find((d) => d.h === pick.d);
+  const [pick, setPick] = useState<{ key: string; label: string; events: DykEvent[] } | null>(null);
+  type Cell = { key: string; main: string; sub: string; today: boolean; events: DykEvent[]; label: string; aria: string };
+  const months = React.useMemo(() => {
+    if (view === 'hijri') return hijriMonths(cfg, from, 3).map((m) => ({
+      key: `h${m.year}-${m.month}`, title: `${HIJRI_MONTHS_BN[m.month - 1]} ${bnNum(m.year)}`,
+      sub: `${HIJRI_MONTHS_EN[m.month - 1]} · ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', month: 'short', year: 'numeric' }).format(m.days[0].date)}`,
+      lead: m.lead,
+      cells: m.days.map((d): Cell => ({ key: `h${m.year}-${m.month}-${d.h}`, main: bnNum(d.h), sub: enDay(d.date), today: d.today, events: d.events, label: `${bnNum(d.h)} ${HIJRI_MONTHS_BN[m.month - 1]} · ${gregShortEn(d.date)}`, aria: `${d.h} ${HIJRI_MONTHS_EN[m.month - 1]}, ${gregShortEn(d.date)}` })),
+    }));
+    return gregMonths(cfg, from, 3).map((m) => ({
+      key: `g${m.year}-${m.month}`, title: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(m.year, m.month - 1, 1))),
+      sub: m.hijriSpan, lead: m.lead,
+      cells: m.days.map((d): Cell => ({ key: `g${m.year}-${m.month}-${d.g}`, main: String(d.g), sub: bnNum(d.hDay), today: d.today, events: d.events, label: `${gregShortEn(d.date)} · ${bnNum(d.hDay)} ${HIJRI_MONTHS_BN[d.hMonth - 1]}`, aria: `${gregShortEn(d.date)}, ${d.hDay} ${HIJRI_MONTHS_EN[d.hMonth - 1]}` })),
+    }));
+  }, [cfg, from, view]);
   return (
-    <section className="hc" aria-label="Hijri calendar">
+    <section className={`hc hc--${view}`} aria-label="Calendar">
       <div className="hc-nav">
+        <div className="hc-view" role="group" aria-label="Calendar view: Hijri or Gregorian">
+          <button className={view === 'hijri' ? 'on' : ''} aria-pressed={view === 'hijri'} onClick={() => setView('hijri')}>Hijri</button>
+          <button className={view === 'greg' ? 'on' : ''} aria-pressed={view === 'greg'} onClick={() => setView('greg')}>Gregorian</button>
+        </div>
+        <span className="hc-grow" />
         <button onClick={() => setFrom(from - 1)} aria-label="Previous month"><ChevronLeft size={18} /></button>
         {from !== 0 && <button className="hc-today" onClick={() => setFrom(0)}>Today</button>}
         <button onClick={() => setFrom(from + 1)} aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="hc-grid">
         {months.map((m) => (
-          <div className="hc-month" key={`${m.year}-${m.month}`}>
-            <h3>{HIJRI_MONTHS_BN[m.month - 1]} {bnNum(m.year)} <small>{HIJRI_MONTHS_EN[m.month - 1]} · {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', month: 'short', year: 'numeric' }).format(m.days[0].date)}</small></h3>
+          <div className="hc-month" key={m.key}>
+            <h3>{m.title} <small>{m.sub}</small></h3>
             <div className="hc-wd">{WD.map((w) => <span key={w}>{w}</span>)}</div>
             <div className="hc-days">
               {Array.from({ length: m.lead }, (_, i) => <span key={'l' + i} />)}
-              {m.days.map((d) => (
-                <button key={d.h} className={`hc-d${d.today ? ' is-today' : ''}${d.events.length ? ' has-ev' : ''}${sel === d ? ' is-sel' : ''}`} onClick={() => d.events.length && setPick({ y: m.year, m: m.month, d: d.h })} aria-label={`${d.h} ${HIJRI_MONTHS_EN[m.month - 1]}${d.events.length ? ', ' + d.events.map((e) => e.title).join(', ') : ''}`}>
-                  <b>{bnNum(d.h)}</b><small>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric' }).format(d.date)}</small>
-                  {d.events.length > 0 && <i aria-hidden="true">{d.events.slice(0, 3).map((e) => <u key={e.id} className={`dyk-${presetOf(e.style).id}`} />)}</i>}
-                </button>
-              ))}
+              {m.cells.map((d) => {
+                const ev = d.events[0];
+                return (
+                  <button key={d.key} className={`hc-d${d.today ? ' is-today' : ''}${ev ? ` has-ev dyk-${presetOf(ev.style).id}` : ''}${pick?.key === d.key ? ' is-sel' : ''}`}
+                    onClick={() => ev && setPick(pick?.key === d.key ? null : { key: d.key, label: d.label, events: d.events })}
+                    aria-label={`${d.aria}${d.events.length ? ', ' + d.events.map((e) => e.title).join(', ') : ''}`} title={d.events.map((e) => e.title).join(', ') || undefined}>
+                    <b>{d.main}</b><small>{d.sub}</small>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ))}
       </div>
-      {sel && <ul className="hc-pick">{sel.events.map((e) => <li key={e.id}><b>{e.title}</b><span>{bnNum(sel.h)} · {gregShortEn(sel.date)}</span></li>)}</ul>}
+      {pick && <ul className="hc-pick">{pick.events.map((e) => <li key={e.id}><b>{e.title}</b><span>{pick.label}</span></li>)}</ul>}
     </section>
   );
 }

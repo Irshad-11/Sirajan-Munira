@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Plus, Pin, EyeOff, MessageCircleQuestion, Quote, Share2, Bookmark, Settings2, X, Loader2, GitBranch, SlidersHorizontal, LayoutList, Rows3 } from 'lucide-react';
+import { Search, Plus, MessageCircleQuestion, Quote, Bookmark, X, Loader2, CornerDownRight, Pin, Pencil, Trash2, Check, StickyNote, Users, Save } from 'lucide-react';
 import { useAdmin } from '../../lib/context';
-import { getSiteSetting } from '../../lib/supabase';
-import { savedQuestions } from '../../lib/qna';
+import { getSiteSetting, setSiteSetting } from '../../lib/supabase';
+import { savedQuestions, saveTopic, saveTag, deleteTopic, deleteTag } from '../../lib/qna';
 import { docToPlainText } from '../../lib/richtext';
-import { Crumbs, Avatar, CopyBtn, IdChip, fmtDate, useQna } from './parts';
+import { Crumbs, AvatarStack, Importance, fmtDate, useQna } from './parts';
+import type { QPerson } from '../../lib/qna';
 import { QuestionForm } from './QnaForms';
 import type { QnaData } from './parts';
-import { copyToClipboard } from '../../lib/richtext';
+import { AiBox, AiSpark } from './Ai';
+import { aiPromptAll, allUrls } from './aiContext';
+import { NotesHotkey, openNoteCapture, useNotes } from './Notes';
+import { useCounts } from './Thread';
 
 export interface BannerQuote { text: string; by?: string }
 export const DEFAULT_QUOTES: BannerQuote[] = [
@@ -17,10 +21,12 @@ export const DEFAULT_QUOTES: BannerQuote[] = [
   { text: 'প্রতিটি উত্তরের নিচে উৎস দেখা যায়, দরকারে মূল জায়গায় গিয়ে মিলিয়ে নিন।', by: '' },
 ];
 
-function QnaBanner() {
+function QnaBanner({ isAdmin, onAi }: { isAdmin: boolean; onAi: () => void }) {
   const [quotes, setQuotes] = useState<BannerQuote[]>(DEFAULT_QUOTES);
   const [i, setI] = useState(0);
   const drag = React.useRef<{ x: number; y: number } | null>(null);
+  const [edit, setEdit] = useState<BannerQuote[] | null>(null);
+  const [msg, setMsg] = useState('');
   useEffect(() => { getSiteSetting('qna_banner').then((v) => { if (Array.isArray(v?.quotes) && v.quotes.length) setQuotes(v.quotes); }); }, []);
   const n = quotes.length;
   const go = (k: number) => setI(((k % n) + n) % n);
@@ -29,12 +35,8 @@ function QnaBanner() {
     const t = setInterval(() => setI((x) => (x + 1) % n), 7000);
     return () => clearInterval(t);
   }, [n, i]);
-  const q = quotes[i % n];
-  const share = async () => {
-    const text = `“${q.text}”${q.by ? ` — ${q.by}` : ''}\n${window.location.origin}/qna`;
-    if (navigator.share) { try { await navigator.share({ text, url: window.location.origin + '/qna' }); return; } catch { /* fallthrough */ } }
-    await copyToClipboard(text);
-  };
+  const q = quotes[i % n] || DEFAULT_QUOTES[0];
+  const saveQuotes = async () => { const v = (edit || []).filter((x) => x.text.trim()); try { await setSiteSetting('qna_banner', { quotes: v }); setQuotes(v.length ? v : DEFAULT_QUOTES); setEdit(null); setI(0); setMsg(''); } catch (e: any) { setMsg(e?.message || 'Not saved'); } };
   // swipe (touch or mouse drag) to change the quote; vertical scroll stays untouched
   const down = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; };
   const up = (e: React.PointerEvent) => {
@@ -53,10 +55,16 @@ function QnaBanner() {
           {q.by && <figcaption>{q.by}</figcaption>}
         </figure>
         <div className="qn-banner__act">
-          <CopyBtn text={`“${q.text}”${q.by ? ` — ${q.by}` : ''}`} label="Copy quote" />
-          <button className="qn-btn" onClick={share}><Share2 size={13} /> Share</button>
+          <button className="mq-lk mq-ai-btn" onClick={onAi}><AiSpark size={16} /> Ask AI about all questions</button>
+          {isAdmin && !edit && <button className="mq-alink mq-alink--mut" onClick={() => setEdit(quotes.map((x) => ({ ...x })))}><Pencil size={12} /> Edit quotes</button>}
           {n > 1 && <span className="qn-dots">{quotes.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Quote ${k + 1}`} />)}</span>}
         </div>
+        {edit && (
+          <div className="mq-qedit" aria-label="Edit banner quotes">
+            {edit.map((x, k) => <div key={k} className="qn-linkrow"><input value={x.text} placeholder="Quote" aria-label="Quote" onChange={(e) => setEdit(edit.map((y, j) => (j === k ? { ...y, text: e.target.value } : y)))} /><input value={x.by || ''} placeholder="Speaker or source (optional)" aria-label="Speaker" onChange={(e) => setEdit(edit.map((y, j) => (j === k ? { ...y, by: e.target.value } : y)))} /><button className="qn-ic" onClick={() => setEdit(edit.filter((_, j) => j !== k))} aria-label="Remove quote"><Trash2 size={14} /></button></div>)}
+            <div className="mq-qedit__act"><button className="mq-alink" onClick={() => setEdit([...edit, { text: '', by: '' }])}><Plus size={13} /> Add quote</button><span className="qn-grow" /><button className="mq-abtn mq-abtn--main" onClick={saveQuotes}><Save size={13} /> Save</button><button className="mq-abtn" onClick={() => setEdit(null)}>Cancel</button>{msg && <span className="qn-err">{msg}</span>}</div>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -68,21 +76,37 @@ const SHORT = 8;
 interface Facet { id: string; slug: string; name: string; n: number }
 
 /** Left sidebar: scales to hundreds of topics and tags (search box, counts, collapsed lists, multi-select tags). */
-function Sidebar({ d, facets, sel, setP, onClose }: { d: QnaData; facets: { topics: Facet[]; tags: Facet[]; people: Facet[] }; sel: { topic: string; tags: string[]; person: string; saved: boolean }; setP: (k: string, v: string) => void; onClose?: () => void }) {
+function Sidebar({ d, facets, sel, setP, onClose, isAdmin }: { isAdmin: boolean; d: QnaData; facets: { topics: Facet[]; tags: Facet[]; people: Facet[] }; sel: { topic: string; tags: string[]; person: string; saved: boolean }; setP: (k: string, v: string) => void; onClose?: () => void }) {
   const [f, setF] = useState('');
   const [az, setAz] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const needle = f.trim().toLowerCase();
   const prep = (a: Facet[]) => a.filter((x) => !needle || x.name.toLowerCase().includes(needle)).sort((x, y) => (az ? x.name.localeCompare(y.name) : y.n - x.n || x.name.localeCompare(y.name)));
   const topics = prep(facets.topics), tags = prep(facets.tags), people = prep(facets.people);
+  const [ed, setEd] = useState<{ key: string; id: string | null; v: string } | null>(null);
+  const runE = async (fn: () => Promise<any>) => { try { await fn(); await d.reload(); setEd(null); } catch (e: any) { alert(e?.message || 'Failed'); } };
+  const kinds: Record<string, { save: (n: { id?: string; name: string }) => Promise<any>; del: (id: string) => Promise<any> } | undefined> = { topics: { save: saveTopic, del: deleteTopic }, tags: { save: saveTag, del: deleteTag } };
+  const editor = (key: string, x: Facet | null) => {
+    const k = kinds[key]!;
+    return (
+      <form className="qs-ed" onSubmit={(e) => { e.preventDefault(); if (ed?.v.trim()) runE(() => k.save({ id: x?.id, name: ed.v.trim() })); }}>
+        <input value={ed?.v || ''} onChange={(e) => setEd({ ...ed!, v: e.target.value })} autoFocus aria-label={x ? `Rename ${x.name}` : 'New name'} placeholder={x ? '' : 'New name'} onKeyDown={(e) => { if (e.key === 'Escape') setEd(null); }} />
+        <button className="qn-ic" aria-label="Save"><Check size={13} /></button>
+        {x && <button type="button" className="qn-ic" aria-label={`Delete ${x.name}`} onClick={() => { if (confirm(`Delete “${x.name}”? Questions keep working without it.`)) runE(() => k.del(x.id)); }}><Trash2 size={13} /></button>}
+        <button type="button" className="qn-ic" aria-label="Cancel" onClick={() => setEd(null)}><X size={13} /></button>
+      </form>
+    );
+  };
   const group = (key: string, title: string, items: Facet[], active: (x: Facet) => boolean, toggle: (x: Facet) => void, prefix = '') => {
+    const editable = isAdmin && !!kinds[key];
     const shown = open[key] || needle ? items : items.slice(0, SHORT);
     const chosen = items.filter(active);
     return (
       <section className="qs-group" aria-label={title}>
-        <h3>{title} <small>{items.length}</small></h3>
+        <h3>{title} <small>{items.length}</small>{editable && <button className="qs-add" onClick={() => setEd({ key, id: null, v: '' })} aria-label={`Add ${title.toLowerCase()}`} title={`Add ${title.toLowerCase().replace(/s$/, '')}`}><Plus size={12} /></button>}{key === 'people' && <Link className="qs-all" to="/qna/people">All people →</Link>}</h3>
+        {editable && ed?.key === key && ed.id === null && editor(key, null)}
         {chosen.length > 0 && !open[key] && !needle && <div className="qs-chosen">{chosen.filter((c) => !shown.includes(c)).map((x) => <button key={x.id} className="on" onClick={() => toggle(x)}>{prefix}{x.name} <X size={11} /></button>)}</div>}
-        <ul>{shown.map((x) => <li key={x.id}><button className={active(x) ? 'on' : ''} onClick={() => toggle(x)} aria-pressed={active(x)}><span>{prefix}{x.name}</span><em>{x.n}</em></button></li>)}</ul>
+        <ul>{shown.map((x) => <li key={x.id} className={editable ? 'qs-editable' : ''}>{editable && ed?.key === key && ed.id === x.id ? editor(key, x) : <><button className={active(x) ? 'on' : ''} onClick={() => toggle(x)} aria-pressed={active(x)}><span>{prefix}{x.name}</span><em>{x.n}</em></button>{editable && <button className="qs-pen" onClick={() => setEd({ key, id: x.id, v: x.name })} aria-label={`Rename or delete ${x.name}`}><Pencil size={12} /></button>}</>}</li>)}</ul>
         {!shown.length && <p className="qn-hint">No match</p>}
         {!needle && items.length > SHORT && <button className="qs-more" onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>{open[key] ? 'Show less' : `Show all ${items.length}`}</button>}
       </section>
@@ -111,6 +135,10 @@ export default function QnaHome() {
   const [limit, setLimit] = useState(PAGE);
   const [adding, setAdding] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [ai, setAi] = useState(false);
+  const counts = useCounts(d, isAdmin);
+  const { notes } = useNotes(isAdmin);
+  const openNotes = notes.filter((n) => n.status === 'open').length;
   const [view, setViewS] = useState<'cards' | 'compact'>(() => { try { return localStorage.getItem('sm_qna_view') === 'compact' ? 'compact' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'compact') => { setViewS(v); try { localStorage.setItem('sm_qna_view', v); } catch { /* ignore */ } };
   const setP = (k: string, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }); setLimit(PAGE); };
@@ -142,35 +170,43 @@ export default function QnaHome() {
       r = r.filter((x) => x.id === needle || (byId.length >= 8 && x.id.startsWith(byId)) || x.search_text.toLowerCase().includes(needle)
         || d.answers.some((a) => a.question_id === x.id && vis(a) && a.search_text.toLowerCase().includes(needle)));
     }
-    const score = (x: typeof r[number]) => d.stats[`question:${x.id}`]?.average || 0;
-    return [...r].sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (sort === 'top' ? score(b) - score(a) : sort === 'answers' ? (answersBy[b.id]?.length || 0) - (answersBy[a.id]?.length || 0) : +new Date(b.created_at) - +new Date(a.created_at)));
+    const score = (x: typeof r[number]) => x.importance || 0;
+    return [...r].sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (sort === 'top' ? score(b) - score(a) || +new Date(b.created_at) - +new Date(a.created_at) : sort === 'answers' ? (answersBy[b.id]?.length || 0) - (answersBy[a.id]?.length || 0) : +new Date(b.created_at) - +new Date(a.created_at)));
   }, [d, mainQs, q, topic, tags.join(','), person, sort, onlySaved, isAdmin, saved, answersBy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtering = !!(q || topic || tags.length || person || onlySaved);
   const activeN = [topic, person, onlySaved ? '1' : '', ...tags].filter(Boolean).length;
   const card = (x: typeof list[number]) => {
     const t = d.topicById[x.topic_id || ''];
-    const st = d.stats[`question:${x.id}`];
-    const nKids = (d.kids[x.id] || []).filter(vis).length;
+    const nKids = counts.ofQ(x.id).fu;   // all levels, same number as on the question page
     const parent = x.parent_id ? d.questions.find((y) => y.id === x.parent_id) : null;
     const nAns = (answersBy[x.id] || []).length;
-    const meta = [fmtDate(x.created_at), nAns > 0 ? `${nAns} ${nAns === 1 ? 'answer' : 'answers'}` : 'no answer yet', nKids > 0 ? `${nKids} follow-up${nKids > 1 ? 's' : ''}` : '', st ? `★ ${st.average.toFixed(1)}` : '', t?.name || '', x.pinned ? 'pinned' : '', !x.visibility ? 'hidden' : ''].filter(Boolean);
+    const people = [...new Set(answersBy[x.id] || [])].map((pid) => d.personById[pid]).filter(Boolean) as QPerson[];
+    const fk = ferkasBy[x.id] || [];
     return (
-      <li key={x.id} className={`mq-row${x.visibility ? '' : ' is-hidden'}`}>
+      <li key={x.id} className={`mq-row${x.pinned ? ' is-pinned' : ''}${x.visibility ? '' : ' is-hidden'}`}>
         <Link to={`/qna/q/${x.id}`}>
-          {parent && <small className="mq-up">Follow-up of “{parent.title.length > 40 ? parent.title.slice(0, 40) + '…' : parent.title}”</small>}
-          <span className="mq-t">{x.title}</span>
-          <span className="mq-m">{meta.join(' · ')}</span>
+          {parent && <small className="mq-up"><CornerDownRight size={11} aria-hidden="true" /> Follow-up of “{parent.title.length > 50 ? parent.title.slice(0, 50) + '…' : parent.title}”</small>}
+          <span className="mq-t">{x.pinned && <Pin size={13} className="mq-pin" aria-label="Pinned" />}{x.title}</span>
+          <span className="mq-m">
+            <span>{[t?.name, fmtDate(x.created_at)].filter(Boolean).join(' · ')}</span>
+            <i aria-hidden="true"> · </i>{nAns > 0 ? <span>{nAns} {nAns === 1 ? 'answer' : 'answers'}</span> : <b className="mq-unans">Not answered yet</b>}
+            {nKids > 0 && <><i aria-hidden="true"> · </i><span>{nKids} follow-up{nKids > 1 ? 's' : ''}</span></>}
+            {x.importance ? <><i aria-hidden="true"> · </i><Importance value={x.importance} /></> : null}
+                        {!x.visibility && <><i aria-hidden="true"> · </i><em>hidden</em></>}
+          </span>
+          {people.length > 0 && <span className="mq-who"><AvatarStack people={people} size={20} max={4} /><span>{people.slice(0, 2).map((p) => p.name).join(', ')}{people.length > 2 ? ` +${people.length - 2}` : ''}{fk.length > 0 && <small> · {fk.join(', ')}</small>}</span></span>}
         </Link>
       </li>
     );
   };
 
-  const side = <Sidebar d={d} facets={facets} sel={{ topic, tags, person, saved: onlySaved }} setP={setP} onClose={drawer ? () => setDrawer(false) : undefined} />;
+  const side = <Sidebar isAdmin={isAdmin} d={d} facets={facets} sel={{ topic, tags, person, saved: onlySaved }} setP={setP} onClose={drawer ? () => setDrawer(false) : undefined} />;
   return (
     <div className="qn-page qn-page--wide mq-page">
       <Crumbs items={[{ to: '/', label: 'Home' }, { label: 'QnA' }]} />
-      <QnaBanner />
+      <QnaBanner isAdmin={isAdmin} onAi={() => { setAi(true); setTimeout(() => document.querySelector('.mq-ai')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }} />
+      {isAdmin && <NotesHotkey />}
       <div className="qs-layout">
         <div className="qs-desktop">{side}</div>
         <div className="qs-main">
@@ -181,10 +217,21 @@ export default function QnaHome() {
             </label>
             <button className="mq-lk qs-open" onClick={() => setDrawer(true)}>Filters{activeN ? ` (${activeN})` : ''}</button>
             <select value={sort} onChange={(e) => setP('sort', e.target.value === 'recent' ? '' : e.target.value)} aria-label="Sort">
-              <option value="recent">Newest</option><option value="top">Top rated</option><option value="answers">Most answers</option>
+              <option value="recent">Newest</option><option value="top">Most important</option><option value="answers">Most answers</option>
             </select>
-            {isAdmin && <><button className="mq-lk" onClick={() => setAdding(true)}>+ New question</button><Link className="mq-lk" to="/qna/manage">Manage</Link></>}
           </div>
+          {isAdmin && (
+            <div className="mq-admin mq-admin--list" role="toolbar" aria-label="Admin">
+              <button className="mq-abtn mq-abtn--main" onClick={() => setAdding(true)}><Plus size={14} /> New question</button>
+              <button className="mq-abtn" onClick={openNoteCapture} title="Quick note (N)"><StickyNote size={13} /> Quick note</button>
+              <Link className="mq-abtn" to="/qna/notes">Notes{openNotes ? <small className="mq-badge">{openNotes}</small> : null}</Link>
+              <Link className="mq-abtn" to="/qna/people"><Users size={13} /> People</Link>
+              <Link className="mq-abtn" to="/qna/manage">Topics &amp; tags</Link>
+            </div>
+          )}
+          {ai && <AiBox title="Ask an AI about all questions" intro="An AI will help you find your way through the whole QnA: main topics, what each ferka says, what is unanswered. The copied prompt links every question and answer so an AI with web access can read them."
+            placeholder="e.g. Which questions have both Sunni and Shia answers? Summarise them." onClose={() => setAi(false)} build={(p, full) => aiPromptAll(p, d, full)}
+            links={[{ label: 'qna.txt', href: allUrls().txt }, { label: 'index.tsv', href: allUrls().index }, { label: 'qna.json', href: allUrls().json }, { label: 'guide', href: allUrls().guide }]} />}
 
           {filtering && (
             <p className="mq-active" aria-label="Active filters">

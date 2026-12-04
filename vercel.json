@@ -77,6 +77,22 @@
       "destination": "/api/ai?route=qna&format=tsv"
     },
     {
+      "source": "/qna/q/:id/thread.txt",
+      "destination": "/api/ai?route=qnathread&id=:id&format=txt"
+    },
+    {
+      "source": "/qna/q/:id/thread.md",
+      "destination": "/api/ai?route=qnathread&id=:id&format=md"
+    },
+    {
+      "source": "/qna/q/:id/thread.json",
+      "destination": "/api/ai?route=qnathread&id=:id&format=json"
+    },
+    {
+      "source": "/qna/ai.txt",
+      "destination": "/api/ai?route=qna-ai"
+    },
+    {
       "source": "/qna/q/:id.txt",
       "destination": "/api/ai?route=qna&id=:id&format=txt"
     },

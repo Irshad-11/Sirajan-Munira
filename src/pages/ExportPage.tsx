@@ -90,9 +90,11 @@ export default function ExportPage() {
     ] },
     { group: 'প্রশ্নোত্তর (Q&A)', rows: [
       { path: '/qna.txt', what: 'সব প্রশ্ন ও উত্তর raw text-এ (উত্তরদাতা, ফেরকা, ID সহ)' },
-      { path: '/qna.json', what: 'সব প্রশ্ন, উত্তর, উত্তরদাতার profile, রেটিং structured JSON-এ' },
+      { path: '/qna.json', what: 'সব প্রশ্ন, উত্তর, উত্তরদাতার profile, importance structured JSON-এ' },
       { path: '/qna/index.tsv', what: 'প্রশ্নের তালিকা: ID, শিরোনাম, বিষয়, ট্যাগ' },
       { path: '/qna/q/<প্রশ্নের ID>.txt', what: 'একটি প্রশ্ন ও তার সব উত্তর (.json-ও হয়)' },
+      { path: '/qna/q/<প্রশ্নের ID>/thread.txt', what: 'পুরো আলোচনা: প্রশ্ন, সব উত্তর, সব follow-up ও reply, attachment (.md ও .json-ও হয়)। AI দিয়ে বিশ্লেষণের জন্য সবচেয়ে ভালো' },
+      { path: '/qna/ai.txt', what: 'AI দিয়ে প্রশ্নোত্তর বিশ্লেষণের নির্দেশিকা' },
     ] },
   ];
 

@@ -643,6 +643,15 @@ export async function uploadImage(file: File, pathPrefix: string): Promise<strin
   return data.publicUrl;
 }
 
+/** Uploads any file (PDF, audio, document…) as-is. Images still go through uploadImage (compressed). */
+export async function uploadFile(file: File, pathPrefix: string): Promise<string> {
+  const safe = file.name.normalize('NFKD').replace(/[^\w.\-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'file';
+  const path = `${pathPrefix}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${safe}`;
+  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+  if (error) throw error;
+  return supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
 // ---------------------------------------------------------------------------
 // Data export / import (NFR-1)
 // ---------------------------------------------------------------------------

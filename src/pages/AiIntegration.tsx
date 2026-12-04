@@ -238,6 +238,17 @@ export default function AiIntegrationPage() {
         <p>For one-file downloads, several books in one zip, and the Q&amp;A endpoints with an example for each URL, open the <Link to="/export">Export &amp; Endpoints</Link> page. AI agents learn the same URLs from <code>llms.txt</code> and <code>SKILL.md</code>.</p>
       </section>
 
+      <section className="aii-sec" id="qna-ai">
+        <h2>Analyse Q&amp;A with an AI</h2>
+        <p>Every public question has an AI-readable version of its <b>whole conversation</b>: the question and its description, every answer with the person's name, designation and ferka, every follow-up question and reply, sources, attachments and IDs. An AI with web access (ChatGPT, Claude, Gemini, Perplexity…) only needs the link.</p>
+        <ul className="aii-steps">
+          <li><b>On the site</b><span>Press <b>Ask AI</b> on a question (or on the QnA page for all questions), write what you want to know, then copy the prompt or open it straight in ChatGPT, Claude or Perplexity. Tick “paste the full text” for an AI that cannot open links.</span></li>
+          <li><b>One thread</b><span><code>{origin}/qna/q/&lt;question id&gt;/thread.txt</code> (also <code>.md</code> and <code>.json</code>)</span></li>
+          <li><b>Everything</b><span><code>{origin}/qna.txt</code>, <code>{origin}/qna.json</code>, list: <code>{origin}/qna/index.tsv</code>, guide: <code>{origin}/qna/ai.txt</code></span></li>
+          <li><b>Rules</b><span>Answers are each person's own view: name the person and ferka, keep ferkas apart, cite Question ID / Answer ID. Attachments are supporting material, not sources.</span></li>
+        </ul>
+      </section>
+
       <section className="aii-sec" id="reference">
         <h2>5 · Endpoint reference</h2>
         <div className="aii-table-wrap">
@@ -253,6 +264,8 @@ export default function AiIntegrationPage() {
                 ['Book text', `${origin}/book/<slug>.txt`, 'Complete findings'],
                 ['Book JSON', `${origin}/book/<slug>.json`, 'Structured + citations'],
                 ['Download', `${origin}/book/<slug>/download?format=json`, 'Attachment (txt or json)'],
+                ['Q&A thread', `${origin}/qna/q/<id>/thread.txt`, 'Whole conversation; .md / .json too'],
+                ['All Q&A', `${origin}/qna.txt`, 'Every question and answer'],
               ].map(([n, url, d]) => (
                 <tr key={n}><th scope="row">{n}</th><td><code>{url}</code></td><td className="muted">{d}</td><td><CopyChip text={url} /></td></tr>
               ))}

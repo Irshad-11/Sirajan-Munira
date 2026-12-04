@@ -20,6 +20,8 @@ import QnaHome from './pages/qna/QnaHome';
 import QnaQuestion from './pages/qna/QnaQuestion';
 import QnaPerson from './pages/qna/QnaPerson';
 import QnaManage from './pages/qna/QnaManage';
+import QnaNotes from './pages/qna/Notes';
+import QnaPeople from './pages/qna/QnaPeople';
 import EventsPage from './pages/EventsPage';
 import ExportPage from './pages/ExportPage';
 
@@ -64,6 +66,8 @@ export default function App() {
               <Route path="/my-collections/:id" element={<CategoryDetail />} />
               <Route path="/qna" element={<QnaHome />} />
               <Route path="/qna/manage" element={<QnaManage />} />
+              <Route path="/qna/notes" element={<QnaNotes />} />
+              <Route path="/qna/people" element={<QnaPeople />} />
               <Route path="/qna/q/:id" element={<QnaQuestion />} />
               <Route path="/qna/p/:slug" element={<QnaPerson />} />
               <Route path="/events" element={<EventsPage />} />

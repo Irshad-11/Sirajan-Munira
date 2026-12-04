@@ -923,7 +923,7 @@ export default function Landing() {
         <RevealSection id="ai-agents" className="landing-section lnd-ai bn">
           <p className="hg-eyebrow hgai-eyebrow"><Bot size={13} aria-hidden="true" /> AI Agent</p>
           <h2 className="hg-heading">ChatGPT বা Claude দিয়ে খুঁজুন</h2>
-          <p className="lnd-ai__p">কোন বইয়ে কী লেখা আছে, ChatGPT বা Claude দিয়ে খুঁজে নিন। কীভাবে করবেন আর কোন endpoint দিতে হবে, নিচের দুই page-এ আছে।</p>
+          <p className="lnd-ai__p">কোন বইয়ে কী লেখা আছে, ChatGPT বা Claude দিয়ে খুঁজে নিন। কীভাবে করবেন আর কোন endpoint দিতে হবে, নিচের দুই পাতায় আছে।</p>
           <p className="lnd-ai__links"><Link to="/ai-integration">AI Integration <ArrowRight size={12} /></Link><Link to="/export">Export <ArrowRight size={12} /></Link></p>
         </RevealSection>
 

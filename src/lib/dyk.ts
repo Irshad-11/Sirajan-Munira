@@ -258,3 +258,31 @@ export function hijriMonths(cfg: DykConfig, from: number, count: number, now: Da
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Gregorian month calendar with the Hijri date of every day (same alignment as above)
+// ---------------------------------------------------------------------------
+export interface GCalDay { g: number; date: Date; today: boolean; hDay: number; hMonth: number; hYear: number; events: DykEvent[] }
+export interface GCalMonth { year: number; month: number; lead: number; days: GCalDay[]; hijriSpan: string }
+/** `from` = months from the current Gregorian month (0 = this month). */
+export function gregMonths(cfg: DykConfig, from: number, count: number, now: Date = new Date()): GCalMonth[] {
+  const adj = alignAdj(cfg, now);
+  const t = parts('gregory', now);
+  const todayUtc = Date.UTC(t.year, t.month - 1, t.day);
+  const out: GCalMonth[] = [];
+  for (let i = 0; i < count; i++) {
+    const first = new Date(Date.UTC(t.year, t.month - 1 + from + i, 1));
+    const y = first.getUTCFullYear(), m = first.getUTCMonth() + 1;
+    const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const days: GCalDay[] = [];
+    for (let d = 1; d <= len; d++) {
+      const k = Math.round((Date.UTC(y, m - 1, d) - todayUtc) / 86400000);
+      const h = hijriAt(cfg, k, adj, now);
+      days.push({ g: d, date: new Date(now.getTime() + k * 86400000), today: k === 0, hDay: h.day, hMonth: h.month, hYear: h.year, events: cfg.events.filter((e) => e.enabled && inRange(e, h)) });
+    }
+    const a = days[0], b = days[days.length - 1];
+    const hijriSpan = a.hMonth === b.hMonth ? `${HIJRI_MONTHS_BN[a.hMonth - 1]} ${bnNum(a.hYear)}` : `${HIJRI_MONTHS_BN[a.hMonth - 1]}${a.hYear !== b.hYear ? ' ' + bnNum(a.hYear) : ''} – ${HIJRI_MONTHS_BN[b.hMonth - 1]} ${bnNum(b.hYear)}`;
+    out.push({ year: y, month: m, lead: first.getUTCDay(), days, hijriSpan });
+  }
+  return out;
+}

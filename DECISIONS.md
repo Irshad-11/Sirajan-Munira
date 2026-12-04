@@ -126,3 +126,38 @@ Format: **Chosen** / Rejected / Why. (Options were compared by an independent re
 - Hero: Collections button removed (Bookshelf, QnA, AI Agent remain).
 - Landing AI Agent section reduced to a heading, one line and links to /ai-integration and /export (prompts and the 5-step guide removed from the landing page).
 - QnA quote banner is back to the original framed design (eyebrow, title, quote, Copy/Share, dots), now swipeable.
+
+## Round (6): QnA v2, importance, banner timing, calendar views
+
+- **Events banner waits for the splash.** `src/lib/splashGate.ts`: the splash reports when it is gone; the banner opens 2.5 s later (`BANNER_DELAY_MS` in `Dyk.tsx`). With no splash (second visit in the same tab) it still waits 2.5 s after the page opens. Verified: no banner during the splash; it appears about 2.5 s after the splash ends.
+- **Calendar views** on /events: Hijri (Hijri big, English date small) or English (English big, Hijri date small). Choice remembered (`sm_cal_view`). Event days are filled with a light tint of the event's colour instead of dots; today has an outline.
+- **Public rating removed.** Stars and `rate()` are gone from the app; `qna_rate()` and the `qna_rating_stats` view are dropped by the migration. Replaced by **Importance (1–5)**, set only by the admin (question toolbar or question form), shown to everyone as 5 small dots; the list can sort by "Most important". API exports carry `importance` instead of `rating`.
+  **Run once:** `supabase/migrations/20261204_qna_importance.sql` (adds `qna_questions.importance`, drops visitor rating, copies the old average rating into importance where empty).
+- **QnA question page redesigned** after two independent reviewer passes (desktop/IA and mobile) and a third judge round:
+  - Order: kicker "Question · topic" → title → one meta line (asked, answers, follow-ups, updated, importance) → "Asked to" with avatars → description (6 lines, "Read more") → links/sources/tags → Ask AI · Copy link · Save.
+  - "N Answers" heading with an avatar stack and names of everyone who answered; "Answers from: Sunni (2) · Shia (1)" jump line when there is more than one ferka.
+  - Answer: 32px avatar, name, ferka (shown on the answer only when there is a single ferka; otherwise the group heading carries it), second line designation · medium · date (the date is the permalink). "Copy link" appears on hover (desktop).
+  - Follow-up: rail + "Q" mark + "↳ Follow-up to <person> · date · awaiting reply"; description muted and clamped; replies inside the rail are compact (22px avatar, "Reply", name, date). Folded only when there are more than 2. Deeper than 2 levels → "Continue this thread".
+  - **Tabs vs stacked:** both were built and screenshotted; all three reviewers chose stacked groups (tabs hide the comparison, overflow on phones, leave readers filtered without noticing). Tabs code removed.
+  - Admin: visible toolbar under the question (Add answer, Edit question, Importance, ⋯ for pin/hide/history/delete/loose follow-up); "Ask follow-up" link under each answer; "Add reply" under each follow-up; "New question" button on the list.
+- **Ask AI** box (top action and again at the end of the thread): prompt textarea + "Copy prompt + full question". The copied text has reply rules, the reader's request, and the whole thread (question, description, links, every answer with person/designation/ferka/date/medium/sources/IDs, follow-ups and replies nested) plus the `.txt` link. `src/pages/qna/aiContext.ts`.
+- QnA banner: Copy quote / Share buttons removed. List rows: topic · date · answers (or "Not answered yet") · follow-ups · importance dots, then avatars + names + ferka.
+
+## Round (7): QnA v3 — scale, side rails, AI, notes, planned follow-ups
+
+**Run once:** `supabase/migrations/20261205_qna_v3.sql` (after `20261204_qna_importance.sql`). Adds `qna_questions.attachments` (public), tables `qna_planned` and `qna_notes` (admin only, RLS). Without it the site still works; adding attachments/notes/planned items asks you to run it.
+
+- **Importance:** one star filled to value/5 plus "4/5".
+- **⋯ menus** close on outside tap, Escape, or after choosing. **Read less** returns you to where the text is cut.
+- **Reply form:** a reply to a follow-up starts with the person it was asked to; designation/ferka/medium come from their profile, else from the answer being followed up. Designation and ferka fields suggest every value already used; a new value is accepted and, if the profile lacks it, saved to the profile.
+- **Sources** under questions/answers are a small numbered list (icon, title, domain). Pinned = pin icon + slim accent mark.
+- **Big threads** (tested with 107 follow-ups): 6+ follow-ups under an answer fold to "▸ 66 follow-ups · 84 replies · last …"; open shows 2, then batches of 10, with "▴ Collapse" at the bottom; indentation happens once (deeper levels sit flat: "Follow-up · reply to X"); deeper than 3 levels → "Continue this thread"; long reply chains show first + last; "Open all follow-ups · Close all". Deep links (`#a-…`, `#q-…`, also in-page hash changes) unfold their whole path, mark the target until you scroll, and suppress the events banner.
+- **Side rails (≥1200px):** left = Attachments (supporting material, not sources; documents/images/links/audio-video; admin adds by URL, upload or drop; reorder/remove on hover; image lightbox). Right = "In this thread" outline (answers in page order with ↳ follow-up counts, current one highlighted) + "Sources & links" (deduplicated across question, answers, follow-ups, replies and links inside the text; "used N× · in Name ×k"; click jumps there and unfolds; click again for the next place). Below 1200px: "All sources / All attachments" buttons and a floating thread bar ("Answer 1 of 3 · name") open a right drawer (tablet) or bottom sheet (phone) with Outline | Sources | Attachments; the page behind is locked.
+- **Ask AI:** on every question (top and end of thread) and on the QnA page for all questions. Animated sparkle icon (subtle; still when reduced motion). The copied prompt carries public links an AI with web access reads (`/qna/q/<id>/thread.txt|.md|.json`, or `/qna.txt`, `/qna/index.tsv`); optional "paste the full text"; one-click "open in ChatGPT / Claude / Perplexity".
+- **New public endpoints:** `/qna/q/<id>/thread.txt|.md|.json` (whole conversation incl. follow-ups, replies, attachments) and `/qna/ai.txt` (guide). Documented in llms.txt, SKILL.md, openapi.json, the AI Integration page and the Export page. Attachments appear in all Q&A exports, marked "supporting material, not a source".
+- **Export menu** on a question: copy whole thread, download .md, download .json, open .txt.
+- **Admin Notes** (`/qna/notes`): quick thoughts, first line = title; press **N** anywhere in QnA (or "Quick note"); link to a question, pin, archive, search, "Make question" (prefilled form; note becomes "used"). Notes linked to a question show folded on that question with "Make follow-up".
+- **Planned follow-ups** (admin only, folded under the admin toolbar): add titles (optionally "for" a person); "Ask" opens the follow-up form prefilled under that person's answer; once posted it is ticked with a link.
+- **Management is distributed:** People page `/qna/people` (public directory; admin adds people), each profile has Edit / Hide / Delete for the admin; topics and tags are renamed/deleted/added right in the QnA sidebar (pencil, +); banner quotes are edited on the banner; `/qna/manage` is now just "Topics & tags" in bulk.
+- **Calendar** toggle reads Hijri / Gregorian.
+- UX was checked over 4 review rounds by independent AI reviewers with screenshots; log and screenshots in `docs/ux-review/`.
