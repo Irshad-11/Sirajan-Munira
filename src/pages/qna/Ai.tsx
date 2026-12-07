@@ -1,6 +1,21 @@
 import React, { useState } from 'react';
 import { Check, Copy, X, ExternalLink } from 'lucide-react';
 import { copyToClipboard } from '../../lib/richtext';
+import { AiLogoCycle } from '../../components/AiBits';
+
+/** "Ask AI" text with a slow colourful glare running through the letters (still when reduced motion is preferred). */
+export function AiGlare({ children }: { children: React.ReactNode }) {
+  return <span className="ai-glare" data-text={typeof children === 'string' ? children : undefined}>{children}</span>;
+}
+
+/** The Ask AI action: ChatGPT › Gemini › Claude logos crossfading (same as the AI Integration page and llms.txt menu) + glare text. */
+export function AskAiButton({ onClick, label = 'Ask AI', on = false, size = 16, className = '' }: { onClick: () => void; label?: string; on?: boolean; size?: number; className?: string }) {
+  return (
+    <button type="button" className={`mq-lk mq-ai-btn${on ? ' on' : ''} ${className}`} onClick={onClick} aria-expanded={on}>
+      <AiLogoCycle size={size} /> <AiGlare>{label}</AiGlare>
+    </button>
+  );
+}
 
 /** Small animated AI mark: a large and a small sparkle that twinkle (still when the reader prefers reduced motion). */
 export function AiSpark({ size = 16 }: { size?: number }) {
@@ -39,7 +54,7 @@ export function AiBox({ title, intro, placeholder, build, onClose, links }: {
   const short = build(p, false);
   return (
     <div className="mq-ai" role="region" aria-label={title}>
-      <div className="mq-ai__top"><b><AiSpark size={18} /> {title}</b><button className="mq-x" onClick={onClose} aria-label="Close"><X size={15} /></button></div>
+      <div className="mq-ai__top"><b><AiLogoCycle size={18} /> <AiGlare>{title}</AiGlare></b><button className="mq-x" onClick={onClose} aria-label="Close"><X size={15} /></button></div>
       <p className="mq-ai__hint">{intro}</p>
       <textarea rows={3} value={p} onChange={(e) => setP(e.target.value)} placeholder={placeholder} aria-label="Your request for the AI" />
       <label className="mq-ai__full"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} /> Also paste the full text (for an AI that cannot open links)</label>

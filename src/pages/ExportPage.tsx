@@ -77,9 +77,15 @@ export default function ExportPage() {
       { path: '/f/<ID>', what: 'ব্রাউজারে ওই finding-এর হেডিংয়ে নিয়ে যায়' },
       { path: '/f/<ID>.txt', what: 'ওই finding শুধু text হিসেবে (AI-র জন্য)' },
     ] },
+    { group: 'AI-কে এক লিংকে প্রশ্ন (ChatGPT, Gemini, Claude)', rows: [
+      { path: `/ai/ask/${encodeURIComponent('গাদীরে খুম')}`, what: 'প্রশ্ন লিংকের ভেতরেই; অর্থ মিলিয়ে সেরা findings পুরো লেখা, বই, পৃষ্ঠা ও ID সহ plain text-এ। ?page=2 দিলে পরের অংশ' },
+      { path: `/ai/ask/${encodeURIComponent('cloak hadith')}`, what: 'ইংরেজিতে প্রশ্ন করলেও বাংলা findings আসে' },
+      { path: '/ai/catalog.txt', what: 'সব বইয়ের সব finding এক তালিকায়: ID | পৃষ্ঠা | শিরোনাম' },
+      { path: '/ai.txt', what: 'AI-র জন্য ছোট নির্দেশিকা' },
+    ] },
     { group: 'সার্চ ও যাচাই', rows: [
-      { path: '/ai-integration/search?q=<শব্দ>', what: 'সব বইয়ে খোঁজা (JSON), &book=, &limit=, &offset= দেওয়া যায়' },
-      { path: '/ai-integration/verify?text=<বাক্য>', what: 'কোনো উদ্ধৃতি বইয়ে আছে কিনা মেলানো' },
+      { path: `/ai-integration/search?q=${encodeURIComponent('কারবালা')}`, what: 'সব বইয়ে খোঁজা (JSON), relevance অনুযায়ী সাজানো; &book=, &limit=, &offset= দেওয়া যায়' },
+      { path: `/ai-integration/verify?text=${encodeURIComponent('আমি যার মাওলা')}`, what: 'কোনো উদ্ধৃতি বইয়ে আছে কিনা মেলানো (exact / partial / no match)' },
       { path: '/index.tsv', what: 'সব বইয়ের তালিকা ও লিংক' },
       { path: '/llms.txt', what: 'AI-র শুরুর নির্দেশিকা' },
       { path: '/openapi.json', what: 'Custom GPT বা agent-এর জন্য API বিবরণ' },

@@ -8,7 +8,7 @@ const Ctx = createContext<(c: Crumb[] | null) => void>(() => {});
 const STATIC: Record<string, string> = {
   books: 'Bookshelf', collections: 'Collections', 'my-collections': 'Collections', search: 'Search', about: 'About', contact: 'Contact', bookmarks: 'Bookmarks',
   drafts: 'Drafts', analytics: 'Analytics', export: 'Export', events: 'Events', qna: 'QnA', find: 'Find by ID', f: 'Find by ID', 'ai-integration': 'AI Agent',
-  test: 'Test', manage: 'Manage', book: 'Book', p: 'People', q: 'Question', import: 'Import',
+  test: 'Test', manage: 'Manage', admin: 'Admin', security: 'Login security', backup: 'Backend Backup', book: 'Book', p: 'People', q: 'Question', import: 'Import',
 };
 /** Fallback trail from the URL, used when a page does not set its own. */
 function auto(pathname: string): Crumb[] {

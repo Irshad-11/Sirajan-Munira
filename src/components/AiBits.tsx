@@ -4,7 +4,7 @@ import { RiOpenaiFill } from 'react-icons/ri';
 import { SiClaude, SiGooglegemini } from 'react-icons/si';
 import { Check, Copy, ExternalLink, FileText, FileJson, Download, Sparkles, X, ChevronDown, BookOpen, Wand2 } from 'lucide-react';
 import { copyToClipboard } from '../lib/richtext';
-import { GENAI_APPS, aiUrls, bookAiUrls, bookPrompt, collectionAiUrls, collectionPrompt, searchPrompt, siteOrigin } from '../lib/ai';
+import { GENAI_APPS, AI_TARGETS, AiTarget, aiUrls, askPrompt, askUrl, bookAiUrls, bookPrompt, collectionAiUrls, collectionPrompt, searchPrompt, siteOrigin } from '../lib/ai';
 
 // ---------------------------------------------------------------------------
 // Animated brand-logo carousel: ChatGPT › Gemini › Claude, crossfading.
@@ -172,6 +172,55 @@ export function AnalyzeWithAI({ kind = 'book', slug, id, title }: { kind?: 'book
 }
 
 // ---------------------------------------------------------------------------
+// Ask any assistant with one link: type a question, pick ChatGPT / Gemini / Claude / other, copy the prompt.
+// The link inside the prompt already contains the question, so assistants that cannot build URLs or download
+// files (ChatGPT, Gemini) still get the matching findings as plain text.
+// ---------------------------------------------------------------------------
+const TARGET_KEY = 'sm_ai_target';
+export function AskAiTool({ initial = '', books = [], compact = false }: { initial?: string; books?: { slug: string; title: string }[]; compact?: boolean }) {
+  const [q, setQ] = useState(initial);
+  const [target, setTargetS] = useState<AiTarget>(() => { try { return (localStorage.getItem(TARGET_KEY) as AiTarget) || 'chatgpt'; } catch { return 'chatgpt'; } });
+  const [book, setBook] = useState('');
+  const [copied, setCopied] = useState(false);
+  const setTarget = (t: AiTarget) => { setTargetS(t); setCopied(false); try { localStorage.setItem(TARGET_KEY, t); } catch { /* ignore */ } };
+  useEffect(() => { setQ(initial); }, [initial]);
+  useEffect(() => setCopied(false), [q, book]);
+  const origin = siteOrigin();
+  const bk = books.find((b) => b.slug === book);
+  const prompt = askPrompt({ q, target, origin, bookSlug: bk?.slug, bookTitle: bk?.title });
+  const link = q.trim() ? askUrl(q, origin, { book: bk?.slug }) : '';
+  const app = GENAI_APPS.find((a) => a.id === target);
+  return (
+    <div className={`ask-tool${compact ? ' ask-tool--compact' : ''}`}>
+      <label className="ai-lbl" htmlFor="ask-q">Your question <span>(Bengali or English — a few words or describe the event)</span></label>
+      <textarea id="ask-q" className="ai-q" rows={compact ? 2 : 3} value={q} onChange={(e) => setQ(e.target.value)} placeholder="যেমন: বিদায় হজ থেকে ফেরার পথে নবী ﷺ সবাইকে থামিয়ে আলী সম্পর্কে কী বলেছিলেন?" />
+      <div className="ask-row">
+        <span className="ask-lbl">Ask with</span>
+        <div className="ask-targets" role="radiogroup" aria-label="Which AI">
+          {AI_TARGETS.map((t) => (
+            <button key={t.id} type="button" role="radio" aria-checked={target === t.id} className={`ask-target${target === t.id ? ' on' : ''}`} onClick={() => setTarget(t.id)} title={t.hint}>
+              {t.id === 'other' ? <Wand2 size={14} /> : <AppLogo id={t.id} size={14} />} {t.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      {books.length > 1 && (
+        <div className="ask-row"><label className="ask-lbl" htmlFor="ask-book">Search in</label>
+          <select id="ask-book" className="ai-select" value={book} onChange={(e) => setBook(e.target.value)}><option value="">All books</option>{books.map((b) => <option key={b.slug} value={b.slug}>{b.title}</option>)}</select>
+        </div>
+      )}
+      <pre className="ask-prompt" aria-label="Prompt">{prompt}</pre>
+      <div className="ask-actions">
+        <button type="button" className="ai-copy" disabled={!q.trim()} onClick={async () => setCopied(await copyToClipboard(prompt))}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied — paste it into your AI' : 'Copy prompt'}</button>
+        {app && q.trim() && <a className="ai-app" href={app.open(prompt)} target="_blank" rel="noopener noreferrer" style={{ ['--c' as any]: app.color }}><AppLogo id={app.id} /> Open {app.name}{!app.prefill || app.open(prompt) === app.plain ? ' (then paste)' : ''} <ExternalLink size={11} /></a>}
+        {link && <a className="ask-preview" href={link} target="_blank" rel="noopener noreferrer"><FileText size={13} /> See the page the AI reads</a>}
+      </div>
+      <p className="ai-fine">{AI_TARGETS.find((t) => t.id === target)?.hint} The answer lists finding IDs — paste them into <b>Search → Find by ID</b> to open each one.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // "Search with High Accuracy" — search page
 // ---------------------------------------------------------------------------
 export function HighAccuracySearch({ query, books, variant = 'inline' }: { query: string; books: { slug: string; title: string }[]; variant?: 'inline' | 'card' }) {
@@ -202,25 +251,9 @@ export function HighAccuracySearch({ query, books, variant = 'inline' }: { query
       </button>
       {open && (
         <Popover anchor={btn} onClose={() => setOpen(false)} label="Search with High Accuracy">
-          <h3 className="ai-pop-h"><Sparkles size={15} /> Advanced · Higher-accuracy search</h3>
-          <p className="ai-pop-p">An AI searches <b>all books</b> through exact, keyword and meaning-based search, opens the findings, and returns them with PDF page numbers and links.</p>
-          {query
-            ? <p className="ai-qshow"><span>Your query</span>{query}</p>
-            : <p className="ai-fine">Tip: type your search above first — it is added to the prompt. Otherwise write it in the AI chat after pasting.</p>}
-          {books.length > 1 && (
-            <>
-              <label className="ai-lbl" htmlFor="ai-scope">Search in</label>
-              <select id="ai-scope" className="ai-select" value={scope} onChange={(e) => setScope(e.target.value)}>
-                <option value="">All books</option>
-                {books.map((b) => <option key={b.slug} value={b.slug}>{b.title}</option>)}
-              </select>
-            </>
-          )}
-          <button type="button" className="ai-copy" onClick={copy}>
-            {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied — copy again' : 'Copy prompt'}
-          </button>
-          {copied && <CopiedGuide prompt={prompt} />}
-          {failed && <p className="ai-err">Couldn’t access the clipboard. Select the text below and copy it manually.<textarea readOnly className="ai-q" rows={4} value={prompt} onFocus={(e) => e.currentTarget.select()} /></p>}
+          <h3 className="ai-pop-h"><Sparkles size={15} /> Ask an AI to search every book</h3>
+          <p className="ai-pop-p">The AI reads a page that already lists the findings matching your question by <b>meaning</b> (word forms, spellings, related topics), with full text, PDF pages and IDs — it works in ChatGPT and Gemini too, no downloads.</p>
+          <AskAiTool initial={query} books={books} compact />
           <details className="ai-more">
           <summary>More options &amp; raw files</summary>
           <div className="ai-links">

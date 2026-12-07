@@ -16,7 +16,7 @@ import {
   useImageLightbox, copyToClipboard,
 } from '../lib/richtext';
 import { RichEditor } from '../components/Editor';
-import { BookExportBar } from '../lib/bookExport';
+import { BookExportBar, FINDINGS_AUTHOR } from '../lib/bookExport';
 import { AnalyzeWithAI } from '../components/AiBits';
 import { AddToCollectionMenu, BookFind } from '../components/BookTools';
 import { usePageCrumbs } from '../lib/crumbs';
@@ -58,7 +58,11 @@ function SourceLinks({ links }: { links: { label: string; url: string }[] }) {
       <h4>Sources</h4>
       <ul>
         {visible.map((l, i) => (
-          <li key={i}><a href={l.url} target="_blank" rel="noopener noreferrer" className="rt-link">{l.label}</a></li>
+          <li key={i} className="src-item">
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="rt-link src-label">{l.label || l.url}</a>
+            {/* the full address stays visible (and clickable), so it can be checked, copied or read on a printout */}
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="src-raw" title="Open the original source">{l.url}</a>
+          </li>
         ))}
       </ul>
       {links.length > 3 && (
@@ -1122,6 +1126,7 @@ function BookPageInner() {
         {book.cover_image_url && <img src={book.cover_image_url} alt="" />}
         <h1>{book.title}</h1>
         {book.author && <p>{book.author}</p>}
+        <p>Findings by {FINDINGS_AUTHOR} · Sirājan Munīrā</p>
       </div>
 
       {/* ---------- Header ---------- */}
@@ -1299,8 +1304,9 @@ function BookPageInner() {
 
       <div className="print-only print-citation-page">
         <h2>Source</h2>
+        <p>Findings selected and translated into Bengali by {FINDINGS_AUTHOR}, author of the findings.</p>
         <p>Printed from Sirājan Munīrā — {typeof window !== 'undefined' ? window.location.href : ''}</p>
-        {book.source_links?.map((l, i) => <p key={i}>{l.label}: {l.url}</p>)}
+        {book.source_links?.map((l, i) => <p key={i}><a href={l.url}>{l.label}</a>: {l.url}</p>)}
       </div>
     </div>
   );

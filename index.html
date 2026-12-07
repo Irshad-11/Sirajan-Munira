@@ -10,6 +10,9 @@
     <link rel="icon" type="image/png" href="/icons/favicon.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- For AI assistants and other readers without JavaScript -->
+    <link rel="alternate" type="text/plain" title="Index for AI assistants" href="/llms.txt" />
+    <link rel="help" type="text/plain" href="/ai.txt" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -23,6 +26,15 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Sirājan Munīrā — an imprint of Safeenah</h1>
+      <p>Bengali findings from original Arabic and Urdu books, each with the original book's PDF page and an ID. This site needs JavaScript; the same content is available as plain text:</p>
+      <ul>
+        <li>AI assistants: open <a href="/ai/ask/your%20question">/ai/ask/&lt;your question&gt;</a> — the matching findings as plain text (Bengali or English, search by meaning).</li>
+        <li><a href="/llms.txt">/llms.txt</a> — index of every book, collection and file for AI agents · <a href="/ai.txt">/ai.txt</a> — short guide</li>
+        <li><a href="/ai/catalog.txt">/ai/catalog.txt</a> — every finding (ID, page, title) · <a href="/qna.txt">/qna.txt</a> — questions and answers</li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

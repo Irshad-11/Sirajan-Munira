@@ -61,6 +61,17 @@ export default function AiTestPage() {
       catch { add({ name: 'Data-quality report', status: 'fail', detail: 'Not valid JSON' }); }
       const s = await get(`${origin}/ai-integration/search?q=${encodeURIComponent('test')}&mode=exact&limit=1`);
       add({ name: 'Search API', url: `${origin}/ai-integration/search`, status: s.res.ok ? 'pass' : 'fail', detail: `${s.res.status} · ${s.ms} ms` });
+      // one-link pages for ChatGPT / Gemini: Bengali, English and a description must all find something
+      for (const term of [books[0]?.[1] ? String(books[0][1]).split(/\s+/).slice(0, 2).join(' ') : 'নামাজ', 'prayer', 'নবী সাহাবিদের কী বলেছিলেন']) {
+        const u = `${origin}/ai/ask/${encodeURIComponent(term)}`;
+        const a = await get(u);
+        const n = Number((/MATCHES: (\d+)/.exec(a.body) || [])[1] || 0);
+        add({ name: `Ask page · “${term}”`, url: u, status: a.res.ok && /END OF (RESULTS|PAGE)/.test(a.body) ? (n ? 'pass' : 'warn') : 'fail', detail: `${a.res.status} · ${n} matches · ${a.ms} ms · ${(a.res.headers.get('content-type') || '').split(';')[0]}` });
+      }
+      const cat = await get(`${origin}/ai/catalog.txt`);
+      add({ name: 'Catalog (all findings)', url: `${origin}/ai/catalog.txt`, status: cat.res.ok && /END OF CATALOG|NEXT PART/.test(cat.body) ? 'pass' : 'fail', detail: `${cat.res.status} · ${Math.round(cat.body.length / 1024)} KB` });
+      const g = await get(`${origin}/ai.txt`);
+      add({ name: 'AI guide', url: `${origin}/ai.txt`, status: g.res.ok && /ai\/ask/.test(g.body) ? 'pass' : 'fail', detail: `${g.res.status}` });
     } finally { setRunning(false); }
   };
 

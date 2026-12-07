@@ -765,3 +765,13 @@ button.tiny { font-size: 0.7rem; }
 .site-crumbs b{color:var(--fg);font-weight:600;max-width:60ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media print{.site-crumbs{display:none}}
 @media(max-width:640px){.site-crumbs{padding:.6rem 1rem 0}}
+
+/* v11: never let anything widen the page sideways on phones (long links, wide forms). `clip` does not
+   create a scroll container, so sticky headers and window scrolling keep working. */
+@supports (overflow: clip) { html { overflow-x: clip; } .app-shell { overflow-x: clip; } }
+.ProseMirror, .rt-content, .rich-editor { overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+/* v11: book sources show the link label and, under it, the full raw address */
+.source-links .src-item { margin: 0.25rem 0 0.45rem; }
+.source-links .src-label { font-weight: 600; }
+.source-links .src-raw { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; line-height: 1.45; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; word-break: break-all; }
+.source-links .src-raw:hover { color: var(--accent); text-decoration: underline; }

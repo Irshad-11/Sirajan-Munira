@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Loader2, Plus, CornerDownRight, Pencil, Bookmark, BookmarkCheck, Pin, Download, Copy, Paperclip, ListTree, Library, ArrowUp, StickyNote, FileText } from 'lucide-react';
-import { useAdmin } from '../../lib/context';
+import { Loader2, Plus, CornerDownRight, Pencil, Bookmark, BookmarkCheck, Pin, Download, Copy, Paperclip, ListTree, Library, ArrowUp, StickyNote, FileText, Link2, Hash } from 'lucide-react';
+import { useAdmin, useTrackView } from '../../lib/context';
 import { RichTextView, copyToClipboard } from '../../lib/richtext';
 import { QAnswer, QNote, QPerson, QPlanned, QQuestion, deleteQuestion, qUrl, savedQuestions, saveNote, savePlanned, setFlag, setImportance, toggleSaved } from '../../lib/qna';
-import { Crumbs, AvatarStack, Clamp, CopyBtn, Importance, LinkButtons, fmtDate, useQna } from './parts';
+import { Crumbs, AvatarStack, Clamp, Importance, LinkButtons, fmtDate, useQna } from './parts';
 import { AnswerForm, ParentCtx, QuestionForm } from './QnaForms';
 import { aiPrompt, download, fileSlug, threadJson, threadMarkdown, threadText, threadUrls } from './aiContext';
-import { AiBox, AiSpark } from './Ai';
+import { AiBox, AskAiButton } from './Ai';
 import { AnswerBlock, Branch, FollowUp, HistoryModal, MoreMenu, ThreadCtx, ThreadCtxT, pathTo, plural, run, sortAnswers, useCounts } from './Thread';
 import { AttachmentsPanel, Drawer, Outline, SourcesPanel, useCurrentAnswer, useMedia, useSourceList } from './Rails';
 import { PlannedFollowups, refreshPlanned } from './Planned';
@@ -17,6 +17,7 @@ type Composer = { kind: 'follow'; parent: ParentCtx; preset?: Partial<QQuestion>
 
 export default function QnaQuestion() {
   const { id = '' } = useParams();
+  useTrackView('site', id ? `qna:${id}` : null);
   const { isAdmin } = useAdmin();
   const nav = useNavigate();
   const d = useQna();
@@ -30,6 +31,7 @@ export default function QnaQuestion() {
   const [fold, setFold] = useState<{ v: number; all: boolean | null }>({ v: 0, all: null });
   const [drawer, setDrawer] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const wide = useMedia('(min-width: 1200px)');
   const ansHead = useRef<HTMLDivElement>(null);
   const [pastHead, setPastHead] = useState(false);
@@ -124,6 +126,7 @@ export default function QnaQuestion() {
     !q.visibility ? <em key="h">hidden</em> : null,
   ].filter(Boolean);
 
+  const copyLink = async () => { const t = qUrl(q.id); if (!(await copyToClipboard(t))) window.prompt('Copy:', t); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1600); };
   const copyThread = async () => { const t = threadText(q, d, isAdmin); if (!(await copyToClipboard(t))) window.prompt('Copy:', t); setCopied(true); setTimeout(() => setCopied(false), 2000); };
   const name = fileSlug(q.title);
   const attPanel = <AttachmentsPanel q={q} isAdmin={isAdmin} reload={reload} />;
@@ -152,10 +155,10 @@ export default function QnaQuestion() {
                 <LinkButtons links={q.links} />
                 <LinkButtons links={q.sources} kind="source" />
                 {q.tag_ids.length > 0 && <p className="mq-tags">{q.tag_ids.map((t) => d.tagById[t] && <Link key={t} to={`/qna?tag=${d.tagById[t].slug}`}>#{d.tagById[t].name}</Link>)}</p>}
-                <div className="mq-acts">
-                  <button className={`mq-lk mq-ai-btn${ai ? ' on' : ''}`} onClick={() => setAi(!ai)} aria-expanded={ai}><AiSpark size={16} /> Ask AI</button>
-                  <CopyBtn plain text={() => qUrl(q.id)} label="Copy link" />
-                  <button className="mq-lk" onClick={() => setSaved(toggleSaved(q.id))} aria-pressed={saved}>{saved ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved</> : <><Bookmark size={14} aria-hidden="true" /> Save</>}</button>
+                <div className="mq-acts" role="toolbar" aria-label="Question actions">
+                  <AskAiButton on={ai} onClick={() => setAi(!ai)} />
+                  <button type="button" className="mq-lk" onClick={copyLink} title="Copy link to this question"><Link2 size={14} aria-hidden="true" /> {linkCopied ? 'Copied' : <><span className="mq-lbl-long">Copy link</span><span className="mq-lbl-short">Link</span></>}</button>
+                  <button type="button" className="mq-lk" onClick={() => setSaved(toggleSaved(q.id))} aria-pressed={saved}>{saved ? <><BookmarkCheck size={14} aria-hidden="true" /> Saved</> : <><Bookmark size={14} aria-hidden="true" /> Save</>}</button>
                   <details className="qn-menu mq-exp">
                     <summary className="mq-lk"><Download size={14} aria-hidden="true" /> Export</summary>
                     <div className="qn-menu__box">
@@ -165,12 +168,22 @@ export default function QnaQuestion() {
                       <a href={u.txt} target="_blank" rel="noopener noreferrer"><FileText size={13} /> Open as text (.txt)</a>
                     </div>
                   </details>
-                  {!wide && (
-                    <span className="mq-acts__side">
-                      <button className="mq-lk" onClick={() => setDrawer('sources')}><Library size={14} aria-hidden="true" /> All sources <small>{sources.length}</small></button>
-                      {(atts.length > 0 || isAdmin) && <button className="mq-lk" onClick={() => setDrawer('att')}><Paperclip size={14} aria-hidden="true" /> All attachments <small>{atts.length}</small></button>}
-                    </span>
-                  )}
+                  <MoreMenu label="More actions for this question">
+                    {!wide && <button onClick={() => setDrawer('sources')}><Library size={13} aria-hidden="true" /> All sources <small className="mq-menu-n">{sources.length}</small></button>}
+                    {!wide && (atts.length > 0 || isAdmin) && <button onClick={() => setDrawer('att')}><Paperclip size={13} aria-hidden="true" /> All attachments <small className="mq-menu-n">{atts.length}</small></button>}
+                    {!wide && answers.length > 1 && <button onClick={() => setDrawer('outline')}><ListTree size={13} aria-hidden="true" /> Thread outline</button>}
+                    <button onClick={async () => { if (!(await copyToClipboard(q.id))) window.prompt('Question ID:', q.id); }}><Hash size={13} aria-hidden="true" /> Copy question ID</button>
+                    {isAdmin && <>
+                      <span className="mq-menu-sep" role="separator">Admin</span>
+                      <button onClick={() => setFollow({ kind: 'follow', parent: { question: q, answer: null, person: null } })}>Add follow-up (not tied to an answer)</button>
+                      {!q.parent_id && <button onClick={() => run(() => setFlag('qna_questions', q.id, { pinned: !q.pinned }, q), reload)}>{q.pinned ? 'Unpin' : 'Pin to top of list'}</button>}
+                      {q.parent_id && <button onClick={() => run(() => setFlag('qna_questions', q.id, { is_main: !q.is_main }, q), reload)}>{q.is_main ? 'Remove from main list' : 'Also list as main question'}</button>}
+                      <button onClick={() => run(() => setFlag('qna_questions', q.id, { visibility: !q.visibility }, q), reload)}>{q.visibility ? 'Hide question' : 'Show question'}</button>
+                      <Link to="/qna/notes">All notes</Link>
+                      <button onClick={() => setHist(true)}>History</button>
+                      <button className="danger" onClick={() => { if (confirm('Delete this question and its answers? Follow-ups stay, unlinked.')) run(() => deleteQuestion(q), () => nav('/qna')); }}>Delete question</button>
+                    </>}
+                  </MoreMenu>
                 </div>
                 {ai && <AiBox title="Ask an AI about this thread" intro="An AI will help you understand what is going on in this question: who said what, from which ferka, where they agree or differ, and what is still open. Write your request; the copied prompt links the whole thread so an AI with web access can read it."
                   placeholder="e.g. Compare the Sunni and Shia answers in simple Bengali" onClose={() => setAi(false)} build={(p, full) => aiPrompt(p, q, d, isAdmin, full)}
@@ -189,15 +202,6 @@ export default function QnaQuestion() {
                     </select>
                   </label>
                   <button className="mq-abtn" onClick={openNoteCapture} title="Quick note (N)"><StickyNote size={13} /> Note</button>
-                  <MoreMenu>
-                    <button onClick={() => setFollow({ kind: 'follow', parent: { question: q, answer: null, person: null } })}>Add follow-up (not tied to an answer)</button>
-                    {!q.parent_id && <button onClick={() => run(() => setFlag('qna_questions', q.id, { pinned: !q.pinned }, q), reload)}>{q.pinned ? 'Unpin' : 'Pin to top of list'}</button>}
-                    {q.parent_id && <button onClick={() => run(() => setFlag('qna_questions', q.id, { is_main: !q.is_main }, q), reload)}>{q.is_main ? 'Remove from main list' : 'Also list as main question'}</button>}
-                    <button onClick={() => run(() => setFlag('qna_questions', q.id, { visibility: !q.visibility }, q), reload)}>{q.visibility ? 'Hide question' : 'Show question'}</button>
-                    <Link to="/qna/notes">All notes</Link>
-                    <button onClick={() => setHist(true)}>History</button>
-                    <button className="danger" onClick={() => { if (confirm('Delete this question and its answers? Follow-ups stay, unlinked.')) run(() => deleteQuestion(q), () => nav('/qna')); }}>Delete question</button>
-                  </MoreMenu>
                 </div>
                 <PlannedFollowups q={q} d={d} onAsk={askPlanned} />
                 <QuestionNotes q={q} onFollow={noteFollow} />
@@ -234,7 +238,7 @@ export default function QnaQuestion() {
               {loose.length > 0 && <div className="mq-loose"><Branch items={loose} depth={1} /></div>}
             </section>
 
-            {!ai && answers.length > 0 && <p className="mq-end"><button className="mq-lk mq-ai-btn" onClick={() => { setAi(true); setTimeout(() => document.querySelector('.mq-ai')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }}><AiSpark size={16} /> Ask an AI about this whole thread</button></p>}
+            {!ai && answers.length > 0 && <p className="mq-end"><AskAiButton label="Ask an AI about this whole thread" onClick={() => { setAi(true); setTimeout(() => document.querySelector('.mq-ai')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }} /></p>}
           </article>
 
           <aside className="mq-rail mq-rail--r" aria-label="In this thread and sources">

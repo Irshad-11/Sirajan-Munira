@@ -1,6 +1,26 @@
 {
   "rewrites": [
     {
+      "source": "/ai.txt",
+      "destination": "/api/ai?route=ai-guide"
+    },
+    {
+      "source": "/ai/catalog.txt",
+      "destination": "/api/ai?route=catalog"
+    },
+    {
+      "source": "/ai/ask",
+      "destination": "/api/ai?route=ask"
+    },
+    {
+      "source": "/ai/ask/:q",
+      "destination": "/api/ai?route=ask&path=:q"
+    },
+    {
+      "source": "/ask/:q",
+      "destination": "/api/ai?route=ask&path=:q"
+    },
+    {
       "source": "/llms.txt",
       "destination": "/api/ai?route=llms"
     },
@@ -141,8 +161,192 @@
       "destination": "/api/ai?route=collection&id=:id&format=json"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=llms"
+    },
+    {
+      "source": "/search",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        },
+        {
+          "type": "query",
+          "key": "q"
+        }
+      ],
+      "destination": "/api/ai?route=ask"
+    },
+    {
+      "source": "/book/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=book&slug=:slug&format=txt"
+    },
+    {
+      "source": "/f/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=finding&id=:id"
+    },
+    {
+      "source": "/collections/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=collection&id=:id&format=txt"
+    },
+    {
+      "source": "/qna/q/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=qnathread&id=:id&format=txt"
+    },
+    {
+      "source": "/qna",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=qna-ai"
+    },
+    {
+      "source": "/ai-integration",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(ChatGPT-User|GPTBot|OAI-SearchBot|Claude-User|ClaudeBot|Claude-SearchBot|claude-web|anthropic-ai|PerplexityBot|Perplexity-User|GoogleOther|Google-Extended|cohere-ai|CCBot|Bytespider|meta-externalagent|Meta-ExternalAgent|Meta-ExternalFetcher|DuckAssistBot|MistralAI-User|YouBot|Amazonbot|Applebot-Extended|AI2Bot|Diffbot|PhindBot).*"
+        }
+      ],
+      "destination": "/api/ai?route=ai-guide"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/ai/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/ask/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/book/:slug",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/f/:id",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/search",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/qna/q/:id",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/collections/:id",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/qna",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
+    },
+    {
+      "source": "/ai-integration",
+      "headers": [
+        {
+          "key": "Vary",
+          "value": "User-Agent"
+        }
+      ]
     }
   ]
 }

@@ -241,3 +241,43 @@
 }
 @media (max-width: 640px) { .aii-card .aii-code code { white-space: pre-wrap; word-break: break-all; } .aii-code { min-width: 0; } }
 .aii-card { overflow: hidden; }
+
+/* ---------------------------------------------------------------------------
+   v11: colourful glare across AI labels ("Ask AI"): the brand colours of
+   ChatGPT, Gemini and Claude drift through the letters, and a light sheen passes.
+   --------------------------------------------------------------------------- */
+.ai-glare {
+  position: relative; display: inline-block;
+  background: linear-gradient(100deg, #0e8a6c 0%, #2f6fe0 22%, #8a3ff0 40%, #c45a33 58%, #b07a00 72%, #0e8a6c 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  animation: aiGlareFlow 5.5s linear infinite;
+}
+.ai-glare::after {
+  content: attr(data-text); position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 0 38%, rgba(255,255,255,.7) 48%, rgba(255,255,255,.7) 52%, transparent 62% 100%);
+  background-size: 250% 100%; background-position: 160% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  animation: aiGlareSheen 3.6s ease-in-out infinite 1.2s;
+}
+[data-theme-mode="dark"] .ai-glare { background-image: linear-gradient(100deg, #34d3a6 0%, #7aa7ff 22%, #c29bff 40%, #ff9f7a 58%, #ffd35c 72%, #34d3a6 100%); }
+@keyframes aiGlareFlow { to { background-position: -260% 0; } }
+@keyframes aiGlareSheen { 0%, 55% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-glare, .ai-glare::after { animation: none; } .ai-glare::after { display: none; } }
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) { .ai-glare { color: var(--accent); -webkit-text-fill-color: currentColor; } }
+
+/* v11: Ask an AI with one link */
+.ask-tool { display: flex; flex-direction: column; gap: .55rem; }
+.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.ask-lbl { font-size: .78rem; font-weight: 600; color: var(--muted); }
+.ask-targets { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ask-target { display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .7rem; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; font-size: .82rem; cursor: pointer; border-radius: 999px; }
+.ask-target:hover { border-color: var(--accent); }
+.ask-target.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); font-weight: 600; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ask-prompt { margin: 0; max-height: 220px; overflow: auto; padding: .65rem .75rem; background: color-mix(in srgb, var(--fg) 5%, var(--bg)); border: 1px solid var(--border); font: .76rem/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.ask-tool--compact .ask-prompt { max-height: 140px; }
+.ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.ask-actions .ai-copy:disabled { opacity: .5; cursor: default; }
+.ask-preview { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; color: var(--accent); }
+.aii-ask { border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); background: color-mix(in srgb, var(--accent) 4%, var(--bg)); padding: 1rem 1.1rem; }
+.aii-ask h2 { display: flex; align-items: center; gap: .45rem; }

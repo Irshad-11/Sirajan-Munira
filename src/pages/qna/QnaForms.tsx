@@ -93,7 +93,7 @@ export function QuestionForm({ data, q, parent, preset, onClose, onSaved }: { da
       <div className="qc-head">
         {isFollow ? <><CornerDownRight size={15} /> <b>{q ? 'Edit follow-up' : 'Follow-up question'}</b>{pq && <span>to “{pq.title.length > 60 ? pq.title.slice(0, 60) + '…' : pq.title}”</span>}</> : <b>{q ? 'Edit question' : 'New question'}</b>}
       </div>
-      <textarea className="qc-title" rows={2} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={isFollow ? 'Your follow-up question' : 'Write the question'} aria-label="Question title" autoFocus />
+      <textarea className="qc-title" rows={3} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={isFollow ? 'Your follow-up question' : 'Write the question'} aria-label="Question title" autoFocus />
       <div className="qc-ed" aria-label="Context">
         <span className="qp-lbl">Context (optional). Add background, quotes, images and links, so the question stands on its own.</span>
         <RichEditor content={f.description as any} onChange={(d) => set({ description: d })} placeholder="Describe the context of this question…" imagePathPrefix="qna" />

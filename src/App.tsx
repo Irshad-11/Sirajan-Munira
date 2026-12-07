@@ -9,7 +9,6 @@ import BookPage from './pages/BookPage';
 import { CollectionsList, CategoryDetail } from './pages/Collections';
 import Drafts from './pages/Drafts';
 import SearchPage from './pages/Search';
-import Analytics from './pages/Analytics';
 import { AboutPage, ContactPage } from './pages/StaticPages';
 import BookmarksPage from './pages/Bookmarks';
 import AiIntegrationPage from './pages/AiIntegration';
@@ -24,6 +23,11 @@ import QnaNotes from './pages/qna/Notes';
 import QnaPeople from './pages/qna/QnaPeople';
 import EventsPage from './pages/EventsPage';
 import ExportPage from './pages/ExportPage';
+// Admin-only pages load on demand (they are never needed by readers).
+const Analytics = React.lazy(() => import('./pages/Analytics'));
+const SecurityPage = React.lazy(() => import('./pages/admin/Security'));
+const BackupPage = React.lazy(() => import('./pages/admin/Backup'));
+const Lazy = ({ children }: { children: React.ReactNode }) => <React.Suspense fallback={<div className="page" style={{ padding: '2rem 1rem', color: 'var(--muted)' }}>Loading…</div>}>{children}</React.Suspense>;
 
 /** Every page opens at its top, also when the user comes back with the Back button. Hash links scroll themselves. */
 try { window.history.scrollRestoration = 'manual'; } catch { /* ignore */ }
@@ -74,7 +78,9 @@ export default function App() {
               <Route path="/export" element={<ExportPage />} />
               <Route path="/drafts" element={<Drafts />} />
               <Route path="/search" element={<SearchPage />} />
-              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/analytics" element={<Lazy><Analytics /></Lazy>} />
+              <Route path="/admin/security" element={<Lazy><SecurityPage /></Lazy>} />
+              <Route path="/admin/backup" element={<Lazy><BackupPage /></Lazy>} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/bookmarks" element={<BookmarksPage />} />

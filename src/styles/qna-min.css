@@ -610,3 +610,54 @@ b.mq-unans{font-weight:600}
 .qn-menu__box a{display:flex;align-items:center;gap:.45rem;padding:.45rem .7rem;font-size:.84rem;color:var(--fg);text-decoration:none;white-space:nowrap}
 .qn-menu__box a:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .mq-srcs__rel{font-style:normal;color:var(--muted)}
+
+/* ======================================================================
+   v11: mobile fixes — no sideways growth, menus that stay on screen,
+   a quote box that never changes height, one action row with ⋯
+   ====================================================================== */
+:where(.qn-page) :where(div,section,article,header,form,label,p,li,ol,ul,figure,blockquote){min-width:0}
+.qn-page .qn-rich,.qn-page .mq-rich,.qn-page .ProseMirror,.qn-page .rt-content,.qn-page input,.qn-page textarea{overflow-wrap:anywhere;word-break:break-word}
+.qn-page img,.qn-page video,.qn-page iframe,.qn-page table{max-width:100%}
+.qn-page pre{white-space:pre-wrap}
+.qn-form,.qn-page .rich-editor{max-width:100%}
+
+/* quote banner: all quotes share one grid cell → the box is as tall as the longest quote */
+.qn-quote--stack{display:grid;align-items:center;padding-left:0;animation:none}
+.qn-quote__slide>svg{position:static;flex:none;margin-top:.35rem;color:var(--accent)}
+.qn-quote__slide{display:flex;gap:.6rem;grid-area:1/1;align-self:center;margin:0;opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .45s ease,transform .45s ease,visibility 0s linear .45s}
+.qn-quote__slide.is-on{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease,visibility 0s}
+.qn-quote__slide blockquote{margin:0;font-size:1.08rem;line-height:1.75}
+.qn-quote__slide figcaption{margin-top:.3rem;font-size:.82rem;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.qn-quote__slide,.qn-quote__slide.is-on{transition:none;transform:none}}
+
+/* ⋯ / Export menus: placed by placeMenu() (parts.tsx) */
+.qn-menu__box{z-index:60;min-width:180px;max-width:calc(100vw - 16px);box-shadow:0 10px 28px rgba(0,0,0,.14)}
+.qn-menu__box button,.qn-menu__box a{white-space:normal;text-align:left}
+.mq-menu-sep{display:block;margin:.3rem .7rem .1rem;padding-top:.35rem;border-top:1px solid var(--mq-hair);font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mq-menu-n{margin-left:auto;padding-left:.6rem;font-size:.74rem;color:var(--muted)}
+
+/* question actions: one line (Ask AI · Link · Save · Export · ⋯), also on phones */
+.mq-acts{flex-wrap:nowrap;gap:.2rem 1.05rem;overflow:visible}
+.mq-acts>*{flex:none}
+.mq-acts .mq-more-menu{margin-left:auto}
+.mq-acts .mq-more-menu>summary{color:var(--fg)}
+.mq-lbl-short{display:none}
+@media(max-width:460px){
+  .mq-acts{gap:.1rem .75rem}
+  .mq-acts .mq-lk{font-size:.82rem}
+  .mq-lbl-long{display:none}.mq-lbl-short{display:inline}
+}
+@media(max-width:340px){.mq-acts{gap:.1rem .55rem}.mq-acts .mq-lk svg{display:none}.mq-acts .mq-ai-btn .ai-cycle{display:inline-block}}
+
+/* Ask AI */
+.mq-ai-btn{display:inline-flex;align-items:center;gap:.35rem}
+.mq-ai-btn .ai-glare{font-weight:700}
+.mq-ai-btn:hover{text-decoration:none!important}
+.mq-ai-btn:hover .ai-glare{filter:saturate(1.3)}
+.mq-ai__top b{display:inline-flex;align-items:center;gap:.4rem}
+.qn-menu__box .danger{border:0!important;background:none;color:#b3261e;box-shadow:none}
+.qn-menu__box>a,.qn-menu__box>button{min-height:38px;padding:.45rem .7rem;gap:.5rem}
+
+.qn-menu__box>button.danger{padding:.45rem .7rem;border:0}
+.qn-dots button{position:relative}
+.qn-dots button::before{content:"";position:absolute;inset:-12px}

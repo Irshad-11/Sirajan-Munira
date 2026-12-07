@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2, Save, Check, Loader2, Pencil, X } from 'lucide-react';
-import { useAdmin } from '../lib/context';
+import { useAdmin, useTrackView } from '../lib/context';
 import { DykCard, DykFx, FX_ICONS, HijriCalendar, HijriHero, UpcomingList } from '../components/Dyk';
 import { DykConfig, DykEvent, FxDir, HIJRI_MONTHS_BN, MOOD_LABEL, Mood, PRESETS, bnNum, dateInfo, loadDyk, saveDyk, DEFAULT_CONFIG, presetOf, matchEvents, fetchHijri } from '../lib/dyk';
 import '../styles/dyk.css';
@@ -69,6 +69,7 @@ function EventForm({ ev, onSave, onCancel }: { ev: DykEvent; onSave: (e: DykEven
 }
 
 export default function EventsPage() {
+  useTrackView('site', 'events');
   const { isAdmin } = useAdmin();
   const [cfg, setCfg] = useState<DykConfig>(DEFAULT_CONFIG);
   const [edit, setEdit] = useState<DykEvent | null>(null);

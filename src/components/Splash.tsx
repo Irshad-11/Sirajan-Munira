@@ -85,7 +85,7 @@ export function Splash() {
           <span className="sm-splash__underline" aria-hidden="true" />
         </div>
       </div>
-      <p className="sm-splash__ver">v10.26.34</p>
+      <p className="sm-splash__ver">v11.26.34</p>
     </div>
   );
 }

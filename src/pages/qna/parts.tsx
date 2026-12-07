@@ -147,12 +147,48 @@ export function LinkButtons({ links, kind = 'link' }: { links: QLink[]; kind?: '
 }
 
 // "⋯" menus are <details>: close them on an outside tap, on Escape, and after choosing an item.
+// When one opens, its box is placed where there is room: below, above, then to the left or right of the
+// button, always kept inside the screen (on a phone a menu used to open off the left edge).
+const MENU_GAP = 6, MENU_EDGE = 8;
+export function placeMenu(d: HTMLDetailsElement) {
+  const box = d.querySelector<HTMLElement>(':scope > .qn-menu__box');
+  const sum = d.querySelector<HTMLElement>(':scope > summary');
+  if (!box || !sum) return;
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  // measure the box at its natural width (inside the narrow <details> it would otherwise wrap every item)
+  box.style.cssText = 'position:absolute;left:0;top:0;right:auto;bottom:auto;margin:0;max-height:none;max-width:none;width:max-content;visibility:hidden';
+  const w = Math.min(box.offsetWidth, vw - MENU_EDGE * 2);
+  box.style.width = `${w}px`;
+  const h = box.offsetHeight;
+  const a = sum.getBoundingClientRect(), base = d.getBoundingClientRect();
+  const room = { below: vh - a.bottom - MENU_GAP - MENU_EDGE, above: a.top - MENU_GAP - MENU_EDGE, right: vw - a.right - MENU_GAP - MENU_EDGE, left: a.left - MENU_GAP - MENU_EDGE };
+  const clampX = (x: number) => Math.max(MENU_EDGE, Math.min(x, vw - w - MENU_EDGE));
+  const clampY = (y: number) => Math.max(MENU_EDGE, Math.min(y, vh - Math.min(h, vh - MENU_EDGE * 2) - MENU_EDGE));
+  // horizontal start for below/above: line up with the button's right edge, or its left edge when that fits better
+  const alignX = clampX(a.right - w >= MENU_EDGE ? a.right - w : a.left);
+  let x: number, y: number, maxH = 0, side: string;
+  if (room.below >= h) { side = 'below'; x = alignX; y = a.bottom + MENU_GAP; }
+  else if (room.above >= h) { side = 'above'; x = alignX; y = a.top - MENU_GAP - h; }
+  else if (room.left >= w) { side = 'left'; x = a.left - MENU_GAP - w; y = clampY(a.top + a.height / 2 - h / 2); }
+  else if (room.right >= w) { side = 'right'; x = a.right + MENU_GAP; y = clampY(a.top + a.height / 2 - h / 2); }
+  else if (room.below >= room.above) { side = 'below'; x = alignX; y = a.bottom + MENU_GAP; maxH = room.below; }
+  else { side = 'above'; maxH = room.above; x = alignX; y = a.top - MENU_GAP - Math.min(h, maxH); }
+  box.style.left = `${Math.round(x - base.left)}px`;
+  box.style.top = `${Math.round(y - base.top)}px`;
+  if (maxH) { box.style.maxHeight = `${Math.max(120, Math.floor(maxH))}px`; box.style.overflowY = 'auto'; }
+  box.dataset.side = side;
+  box.style.visibility = '';
+}
 if (typeof document !== 'undefined' && !(window as any).__mqMenus) {
   (window as any).__mqMenus = true;
   const closeAll = (except?: Node | null) => document.querySelectorAll('details.qn-menu[open]').forEach((d) => { if (!except || !d.contains(except)) d.removeAttribute('open'); });
+  const placeOpen = () => document.querySelectorAll<HTMLDetailsElement>('details.qn-menu[open]').forEach(placeMenu);
   document.addEventListener('pointerdown', (e) => closeAll(e.target as Node), true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
   document.addEventListener('click', (e) => { const el = (e.target as Element)?.closest?.('.qn-menu__box button, .qn-menu__box a'); if (el) el.closest('details')?.removeAttribute('open'); });
+  // 'toggle' does not bubble, but it does pass through the capture phase
+  document.addEventListener('toggle', (e) => { const d = e.target as HTMLElement; if (d instanceof HTMLDetailsElement && d.classList.contains('qn-menu') && d.open) placeMenu(d); }, true);
+  window.addEventListener('resize', placeOpen);
 }
 
 export const fmtDate = (iso: string) => {

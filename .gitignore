@@ -3,4 +3,6 @@ dist
 .env
 .DS_Store
 *.local
-*.zip
+*.zipscripts/backup/backup.env
+.env.backup-local
+sirajan-backups/

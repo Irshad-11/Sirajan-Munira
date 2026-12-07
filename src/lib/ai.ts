@@ -30,6 +30,60 @@ export const bookAiUrls = (slug: string, origin = siteOrigin()) => {
   };
 };
 
+/** One plain-text page per question: the server finds the findings by meaning (works for ChatGPT/Gemini, no downloads). */
+export const askUrl = (q: string, origin = siteOrigin(), opts: { book?: string | null; page?: number } = {}) => {
+  const qs = [opts.page && opts.page > 1 ? `page=${opts.page}` : '', opts.book ? `book=${encodeURIComponent(opts.book)}` : ''].filter(Boolean).join('&');
+  return `${origin}/ai/ask/${encodeURIComponent(q.trim().replace(/\s+/g, ' '))}${qs ? `?${qs}` : ''}`;
+};
+
+export type AiTarget = 'chatgpt' | 'gemini' | 'claude' | 'other';
+export const AI_TARGETS: { id: AiTarget; name: string; hint: string }[] = [
+  { id: 'chatgpt', name: 'ChatGPT', hint: 'Opens the link in your prompt (turn on Search if it asks).' },
+  { id: 'gemini', name: 'Gemini', hint: 'Reads links written in the prompt.' },
+  { id: 'claude', name: 'Claude', hint: 'Fetches the link; can read more files if needed.' },
+  { id: 'other', name: 'Other / agent', hint: 'Agents that can run code or read many files.' },
+];
+
+/**
+ * Prompt for one question, tailored to the assistant. ChatGPT and Gemini cannot build URLs or download files, so the
+ * question is already inside the link; the page they open is plain text with the findings' full text, pages and IDs.
+ */
+export function askPrompt(opts: { q: string; target: AiTarget; origin?: string; bookSlug?: string | null; bookTitle?: string | null }) {
+  const origin = opts.origin || siteOrigin();
+  const q = opts.q.trim();
+  if (!q) return `Type your question first — the link in this prompt is built from it.`;
+  const p1 = askUrl(q, origin, { book: opts.bookSlug });
+  const p2 = askUrl(q, origin, { book: opts.bookSlug, page: 2 });
+  const scope = opts.bookSlug ? ` (only the book “${opts.bookTitle || opts.bookSlug}”)` : '';
+  const rules = `How to answer:
+- Use ONLY the findings on that page${scope}; no outside knowledge.
+- Group them under short headings. For each finding: “exact short quote” (book short name, p.PDF page) → full ID.
+- Copy quotes and IDs exactly; if nothing on the page answers my question, say so.
+- Answer in the language of my question.`;
+  if (opts.target === 'gemini') {
+    return `Read these two plain-text pages from the Sirājan Munīrā archive (Bengali findings from original Arabic/Urdu books). They already contain the findings that match my question, with full text, book, original PDF page and ID:
+1. ${p1}
+2. ${p2}
+
+${rules}
+
+My question: ${q}`;
+  }
+  if (opts.target === 'other') {
+    return `${searchPrompt({ query: q, bookSlug: opts.bookSlug, bookTitle: opts.bookTitle, origin })}
+
+Fastest start: ${p1}`;
+  }
+  return `Open this link and read the whole page (plain text made for AI assistants; it lists the findings from the Sirājan Munīrā archive that match my question, with full text, book, original PDF page and ID):
+${p1}
+If the page ends with "MORE RESULTS:", open that link too.${opts.target === 'claude' ? `
+If you need more context, ${origin}/llms.txt explains every other file.` : ''}
+
+${rules}
+
+My question: ${q}`;
+}
+
 export const collectionAiUrls = (id: string, origin = siteOrigin()) => ({
   page: `${origin}/collections/${id}`, txt: `${origin}/collections/${id}.txt`, json: `${origin}/collections/${id}.json`,
 });

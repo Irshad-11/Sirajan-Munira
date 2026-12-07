@@ -4,7 +4,7 @@ import { Bot, Check, Copy, Download, ExternalLink, FileJson, FileText, FlaskConi
 import { Book, Category, listBooks, listCategories } from '../lib/supabase';
 import { copyToClipboard } from '../lib/richtext';
 import { GENAI_APPS, aiUrls, bookAiUrls, bookPrompt, collectionAiUrls, collectionPrompt, generalPrompt, searchPrompt, siteOrigin } from '../lib/ai';
-import { AiLogoCycle, AppLogo } from '../components/AiBits';
+import { AiLogoCycle, AppLogo, AskAiTool } from '../components/AiBits';
 import { useAdmin } from '../lib/context';
 
 function CopyChip({ text, label = 'Copy' }: { text: string; label?: string }) {
@@ -126,14 +126,21 @@ export default function AiIntegrationPage() {
         <h1>Use Sirājan Munīrā with ChatGPT, Claude, Gemini or any AI</h1>
         <p className="aii-lead">Every book is published as plain text and JSON, so an AI can read <em>all</em> findings — with original-PDF page numbers and permanent links — without opening this JavaScript website.</p>
         <ol className="aii-steps">
-          <li><b>Pick</b> a prompt below (one book, a topic, or a high-accuracy search across every book).</li>
-          <li><b>Copy</b> it and write your question where the placeholder is.</li>
-          <li><b>Paste</b> it into ChatGPT, Claude or Gemini (web browsing on). It reads the raw files and answers with sources.</li>
+          <li><b>Write</b> your question below and choose your AI: ChatGPT, Gemini or Claude.</li>
+          <li><b>Copy</b> the prompt and paste it into that AI. The prompt holds one link with your question; the AI opens it and gets the matching findings as plain text — no downloads, nothing to install.</li>
+          <li><b>Paste</b> the IDs from the answer into <Link to="/search#find-id">Search → Find by ID</Link> to open each finding.</li>
         </ol>
       </header>
 
+      <section className="aii-sec aii-ask" id="ask">
+        <h2><AiLogoCycle size={18} /> Ask with one link <span className="ai-new">NEW</span></h2>
+        <p className="muted">Works in ChatGPT, Gemini, Claude and Copilot. The page the AI reads is found by <b>meaning</b>: Bengali or English, word forms (নবীর, কারবালায়), spelling variants (গাদীর / গাদির), names in English (Ghadir, cloak hadith) and events described in your own words.</p>
+        <AskAiTool books={books.map((b) => ({ slug: b.slug, title: b.title }))} />
+        <p className="aii-fine">For AI agents: <a href={`${origin}/ai.txt`} target="_blank" rel="noopener noreferrer">ai.txt</a> (short guide) · <a href={`${origin}/ai/catalog.txt`} target="_blank" rel="noopener noreferrer">ai/catalog.txt</a> (every finding in one list) · <code>{origin}/ai/ask/&lt;question&gt;</code></p>
+      </section>
+
       <section className="aii-sec" id="prompts">
-        <h2>1 · Copy a ready prompt</h2>
+        <h2>1 · More prompts: one book, a topic, or a deep search by an agent</h2>
         {state === 'loading' ? <div className="skeleton-pulse sk-line lg" style={{ height: 220 }} /> : state === 'error' ? <p className="form-error">Couldn’t load the book list. Prompts that don’t need a book still work.</p> : null}
         {state === 'ok' && <PromptStudio books={books} cats={cats} />}
       </section>
@@ -255,11 +262,14 @@ export default function AiIntegrationPage() {
           <table className="aii-table">
             <tbody>
               {[
+                ['Ask (one link)', `${origin}/ai/ask/<question>`, 'Plain text, findings by meaning; ?page=2'],
+                ['All findings', `${origin}/ai/catalog.txt`, 'ID | PDF page | title, in parts'],
+                ['AI guide', `${origin}/ai.txt`, 'Short guide for assistants'],
                 ['Entry point', g.llms, 'Index of everything'],
                 ['Skill file', g.skill, 'Rules for AI agents'],
                 ['Search docs', g.search, 'Exact / keyword / semantic'],
                 ['Citation guide', g.citation, 'Finding vs original book'],
-                ['Search API', `${g.searchApi}?q=<query>&mode=auto`, 'JSON; add &book=<slug>'],
+                ['Search API', `${g.searchApi}?q=<query>&mode=auto`, 'JSON, ranked by meaning; add &book=<slug>'],
                 ['Verify quotation', `${g.verifyApi}?text=<text>`, 'exact / partial / none'],
                 ['Book text', `${origin}/book/<slug>.txt`, 'Complete findings'],
                 ['Book JSON', `${origin}/book/<slug>.json`, 'Structured + citations'],

@@ -2,7 +2,7 @@ import { extractIds } from '../lib/findingId';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { MessageCircleQuestion, CalendarDays, Info, Mail, ArrowUpRight, Bot, Check, Settings as SettingsIcon, LogIn, LogOut, Search as SearchIcon, X, Menu, Bookmark, Pin, ChevronUp, ChevronDown, FileText, Wand2, Quote, FlaskConical, BookOpen, ClipboardPaste, FolderOpen, Search as SearchDocIcon } from 'lucide-react';
+import { Lock, ShieldCheck, DatabaseBackup, BarChart3, MessageCircleQuestion, CalendarDays, Info, Mail, ArrowUpRight, Bot, Check, Settings as SettingsIcon, LogIn, LogOut, Search as SearchIcon, X, Menu, Bookmark, Pin, ChevronUp, ChevronDown, FileText, Wand2, Quote, FlaskConical, BookOpen, ClipboardPaste, FolderOpen, Search as SearchDocIcon } from 'lucide-react';
 import { AiLogoCycle } from './AiBits';
 import { DykBanner } from './Dyk';
 import { CrumbsProvider } from '../lib/crumbs';
@@ -15,25 +15,54 @@ export const SAFEENAH_URL = 'https://irshad-11.github.io/Safeenah/';
 // Admin login box
 // ---------------------------------------------------------------------------
 function AdminLoginBox() {
-  const { loginOpen, setLoginOpen, login, error } = useAdmin();
+  const { loginOpen, setLoginOpen, login, error, gate, refreshGate } = useAdmin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const until = gate?.locked_until ? new Date(gate.locked_until).getTime() : 0;
+  const locked = until > now;
+  useEffect(() => {
+    if (!loginOpen || !until) return;
+    const t = setInterval(() => { setNow(Date.now()); if (Date.now() >= until) { clearInterval(t); refreshGate(); } }, 1000);
+    return () => clearInterval(t);
+  }, [loginOpen, until, refreshGate]);
   if (!loginOpen) return null;
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true);
-    try { await login(email, password); } catch {} finally { setBusy(false); }
+    e.preventDefault(); if (locked) return; setBusy(true);
+    try { await login(email, password); setPassword(''); } catch {} finally { setBusy(false); setNow(Date.now()); }
   };
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return createPortal(
     <div className="admin-login-box">
       <button className="close-x" onClick={() => setLoginOpen(false)} aria-label="Close"><X size={14} /></button>
       <form onSubmit={submit}>
         <h4 className="icon-row"><LogIn size={16} /> Admin login</h4>
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {error && <p className="form-error">{error}</p>}
-        <button type="submit" disabled={busy} className="primary full-width">{busy ? 'Signing in…' : 'Log in'}</button>
+        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" disabled={locked} />
+        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" disabled={locked} />
+        {locked
+          ? <p className="form-error login-lock" role="alert"><Lock size={13} aria-hidden="true" /> Locked after too many failed tries. Try again in <b>{mmss}</b>.</p>
+          : error && <p className="form-error" role="alert">{error}</p>}
+        {!locked && gate && gate.failures > 0 && gate.remaining > 0 && !error && <p className="login-hint">{gate.remaining} {gate.remaining === 1 ? 'try' : 'tries'} left on this device before a lock.</p>}
+        <button type="submit" disabled={busy || locked} className="primary full-width">{busy ? 'Signing in…' : locked ? 'Locked' : 'Log in'}</button>
+        <p className="login-fine"><ShieldCheck size={12} aria-hidden="true" /> 3 tries, then a 10-minute lock that doubles each time. Logins end after 3 days.</p>
       </form>
+    </div>,
+    document.body
+  );
+}
+
+/** Shown once when the admin was logged out by the system (remote logout, 3-day limit). */
+function LogoutNotice() {
+  const { notice, clearNotice, setLoginOpen } = useAdmin();
+  if (!notice) return null;
+  return createPortal(
+    <div className="logout-notice" role="status">
+      <ShieldCheck size={16} aria-hidden="true" />
+      <span>{notice}</span>
+      <button className="link-btn" onClick={() => { clearNotice(); setLoginOpen(true); }}>Log in</button>
+      <button className="close-x-inline" onClick={clearNotice} aria-label="Dismiss"><X size={14} /></button>
     </div>,
     document.body
   );
@@ -154,7 +183,12 @@ function NavMore({ closeMenu, isAdmin }: { closeMenu: () => void; isAdmin: boole
           <Link role="menuitem" to="/ai-integration" onClick={pick}><AiLogoCycle size={16} /><span><b>AI Integration</b><small>Use ChatGPT, Claude, Gemini with the books</small></span></Link>
           {raw('/llms.txt', <FileText size={16} />, 'llms.txt', 'Index of all books for AI agents')}
           <Link role="menuitem" to="/export" onClick={pick}><FileText size={16} /><span><b>Export ও Endpoints</b><small>Book download, bulk zip, সব URL</small></span></Link>
-          {isAdmin && <Link role="menuitem" to="/ai-integration/test" onClick={pick}><FlaskConical size={16} /><span><b>Endpoint tester</b><small>Admin · validate exports</small></span></Link>}
+          {isAdmin && <>
+            <span className="nav-more-sep" role="separator">Admin</span>
+            <Link role="menuitem" to="/admin/backup" onClick={pick}><DatabaseBackup size={16} /><span><b>Backend Backup</b><small>Supabase backup, schema, restore on Ubuntu</small></span></Link>
+            <Link role="menuitem" to="/admin/security" onClick={pick}><ShieldCheck size={16} /><span><b>Login security</b><small>Sessions, devices, failed logins</small></span></Link>
+            <Link role="menuitem" to="/ai-integration/test" onClick={pick}><FlaskConical size={16} /><span><b>Endpoint tester</b><small>Admin · validate exports</small></span></Link>
+          </>}
         </div>
       )}
     </div>
@@ -450,6 +484,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {isAdmin && <div className="admin-edge-bar" title="Admin privilege active" />}
       <DykBanner />
       <NavBar />
+      <LogoutNotice />
       <main><CrumbsProvider>{children}</CrumbsProvider></main>
       <SiteFooter />
     </div>
@@ -483,6 +518,16 @@ const FOOTER_CSS = `
 .footer-year-save { font-size: 0.8rem; margin-left: 4px; }
 .footer-year-edit { display: inline-flex; align-items: center; gap: 2px; }
 .footer-last-edit { font-size: 0.72rem; color: var(--muted); }
+.login-lock { display:flex; align-items:flex-start; gap:.35rem; }
+.login-lock svg { flex:none; margin-top:.2rem; }
+.login-hint { margin:.1rem 0 .4rem; font-size:.78rem; color:#b26a00; }
+.login-fine { display:flex; align-items:center; gap:.3rem; margin:.55rem 0 0; font-size:.7rem; color:var(--muted); line-height:1.4; }
+.logout-notice { position:fixed; z-index:400; left:50%; top:calc(var(--nav-visible-h, 58px) + 10px); transform:translateX(-50%); width:min(560px, calc(100vw - 20px));
+  display:flex; align-items:center; gap:.6rem; padding:.7rem .9rem; background:var(--bg); color:var(--fg); border:1px solid var(--accent); box-shadow:0 10px 30px rgba(0,0,0,.18); font-size:.86rem; animation:badgePop .3s ease; }
+.logout-notice > svg { color:var(--accent); flex:none; }
+.logout-notice span { flex:1; }
+.close-x-inline { background:none; border:0; color:var(--muted); cursor:pointer; display:grid; place-items:center; }
+.nav-more-sep { display:block; margin:.35rem .6rem .15rem; padding-top:.4rem; border-top:1px solid var(--border); font-size:.66rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
 @media(max-width: 720px) {
   .nav-search { display: none; }
 }

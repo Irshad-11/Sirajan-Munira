@@ -253,7 +253,8 @@ export default function SearchPage() {
   const [params, setParams] = useSearchParams();
   const q = (params.get('q') || '').trim();
   const qHasId = extractIds(q).ids.length > 0;
-  const [idOpen, setIdOpen] = useState(qHasId);
+  // /search#find-id (linked from the reader's guide) opens the Find by ID panel straight away
+  const [idOpen, setIdOpen] = useState(() => qHasId || (typeof window !== 'undefined' && window.location.hash === '#find-id'));
   useEffect(() => { if (qHasId) setIdOpen(true); }, [qHasId]);
   // Keyword is the default (instant, free). Semantic is slower and costs an
   // embedding call, so it only runs when the reader asks for it.
@@ -438,7 +439,7 @@ export default function SearchPage() {
         <h1>Search</h1>
         <p className="muted">Search every finding and collection — by meaning (works best in Bangla) or by exact words.</p>
         <SearchBox initialValue={q} onSubmit={submit} busy={busy} autoFocus={!q} />
-        <button className="link-btn sp-idtoggle" aria-expanded={idOpen} onClick={() => setIdOpen((v) => !v)}><Fingerprint size={14} aria-hidden="true" /> Find by ID · আইডি দিয়ে খুঁজুন</button>
+        <button id="find-id" className="link-btn sp-idtoggle" aria-expanded={idOpen} onClick={() => setIdOpen((v) => !v)}><Fingerprint size={14} aria-hidden="true" /> Find by ID · আইডি দিয়ে খুঁজুন</button>
         {idOpen && <FindById key={qHasId ? q : 'free'} initial={qHasId ? q : ''} autoGo={!qHasId || extractIds(q).ids.length === 1} />}
       </header>
 

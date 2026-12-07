@@ -8,22 +8,29 @@ import fs from 'node:fs';
  * (api/ai.js), using the rewrite table from vercel.json.
  */
 function aiEndpoints(mode: string): Plugin {
-  const rules = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')).rewrites as { source: string; destination: string }[])
+  type Has = { type: 'header' | 'query'; key: string; value?: string };
+  const rules = (JSON.parse(fs.readFileSync('vercel.json', 'utf8')).rewrites as { source: string; destination: string; has?: Has[] }[])
     .filter((r) => r.destination.startsWith('/api/'))
     .map((r) => {
       const names: string[] = [];
       const re = new RegExp(
         '^' + r.source.replace(/[.]/g, '\\.').replace(/:([a-zA-Z]+)/g, (_m, n) => { names.push(n); return '([^/]+?)'; }) + '$'
       );
-      return { re, names, dest: r.destination };
+      return { re, names, dest: r.destination, has: r.has || [] };
     });
+  // same "has" conditions as Vercel (header / query present and, if given, matching the regex)
+  const hasOk = (has: Has[], req: any, url: URL) => has.every((h) => {
+    const v = h.type === 'header' ? req.headers[h.key.toLowerCase()] : url.searchParams.get(h.key);
+    if (v == null || v === '') return false;
+    return !h.value || new RegExp(h.value).test(String(v));
+  });
   const attach = (server: { middlewares: { use: (fn: any) => void } }, load: () => Promise<any>) => {
     Object.assign(process.env, { ...loadEnv(mode, process.cwd(), ''), ...process.env });
     server.middlewares.use(async (req: any, res: any, next: () => void) => {
       const url = new URL(req.url, 'http://local');
       for (const r of rules) {
         const m = r.re.exec(decodeURIComponent(url.pathname));
-        if (!m) continue;
+        if (!m || !hasOk(r.has, req, url)) continue;
         const dest = new URL(r.dest, 'http://local');
         r.names.forEach((n, i) => dest.searchParams.set(n, m[i + 1]));
         // dest has ":slug" placeholders — substitute captured values

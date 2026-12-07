@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { getSession, onAuthChange, signInAdmin, signOutAdmin, trackEvent } from './supabase';
+import { getSession, onAuthChange, signInAdmin, signOutAdmin, trackEvent, supabase } from './supabase';
+import { Gate, LOGOUT_REASON, heartbeat, loginFailed, loginGate, loginSucceeded, markLogout } from './security';
 
 // ---------------------------------------------------------------------------
 // Admin auth context (FR-27–29)
@@ -14,6 +15,14 @@ interface AdminCtx {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   error: string | null;
+  /** login protection: lock state of this device (null until checked) */
+  gate: Gate | null;
+  refreshGate: () => Promise<Gate>;
+  /** why the admin was logged out (shown once), e.g. remote logout or 3-day expiry */
+  notice: string | null;
+  clearNotice: () => void;
+  /** when the current login ends at the latest (3 days after it started) */
+  expiresAt: string | null;
 }
 
 const AdminContext = createContext<AdminCtx | null>(null);
@@ -23,6 +32,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loginOpen, setLoginOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gate, setGate] = useState<Gate | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
 
   useEffect(() => {
     getSession()
@@ -31,29 +43,90 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     return onAuthChange(setSession);
   }, []);
 
+  const refreshGate = useCallback(async () => { const g = await loginGate(); setGate(g); return g; }, []);
+  useEffect(() => { if (loginOpen) refreshGate(); }, [loginOpen, refreshGate]);
+
+  /** End the session in this browser only (the server already ended it, or it expired). */
+  const forceOut = useCallback(async (reason: string) => {
+    try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
+    setSession(null); setExpiresAt(null);
+    setNotice(LOGOUT_REASON[reason] || LOGOUT_REASON.revoked);
+  }, []);
+
+  // While logged in: check every minute, when the tab comes back, and exactly when the 3 days are over.
+  const sid = session?.access_token ? (session as any).user?.id + ':' + session.expires_at : null;
+  useEffect(() => {
+    if (!session) return;
+    let stop = false; let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      const b = await heartbeat().catch(() => ({ ok: true } as any));
+      if (stop) return;
+      if (!b.ok) { forceOut(b.reason || 'revoked'); return; }
+      if (b.expires_at) {
+        setExpiresAt(b.expires_at);
+        clearTimeout(expiryTimer);
+        const ms = new Date(b.expires_at).getTime() - Date.now();
+        if (ms > 0 && ms < 2 ** 31 - 1) expiryTimer = setTimeout(check, ms + 1000);
+      }
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    const vis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('focus', vis);
+    return () => { stop = true; clearInterval(t); clearTimeout(expiryTimer); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', vis); };
+  }, [sid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const login = useCallback(async (email: string, password: string) => {
     setError(null);
+    const g = await refreshGate();
+    if (!g.allowed) {
+      const msg = `Too many failed attempts from this device. Try again in ${fmtWait(g.wait_seconds)}.`;
+      setError(msg);
+      throw new Error(msg);
+    }
     try {
       const s = await signInAdmin(email, password);
       setSession(s);
+      setNotice(null);
+      await loginSucceeded().catch(() => {});
+      setGate(null);
       setLoginOpen(false);
     } catch (e: any) {
-      setError(e.message || 'Login failed');
+      const bad = /invalid|credentials|password|email/i.test(e?.message || '') || e?.status === 400;
+      if (!bad) { setError(e?.message || 'Login failed'); throw e; }
+      const after = await loginFailed(email);
+      setGate(after);
+      setError(!after.allowed
+        ? `Wrong email or password. This device is now locked for ${fmtWait(after.wait_seconds)}.`
+        : `Wrong email or password. ${after.remaining} ${after.remaining === 1 ? 'try' : 'tries'} left before a ${after.next_lock_minutes || 10}-minute lock.`);
       throw e;
     }
-  }, []);
+  }, [refreshGate]);
 
   const logout = useCallback(async () => {
+    await markLogout();
     await signOutAdmin();
-    setSession(null);
+    setSession(null); setExpiresAt(null);
   }, []);
 
+  const clearNotice = useCallback(() => setNotice(null), []);
+
   const value = useMemo(
-    () => ({ isAdmin: !!session, loading, loginOpen, setLoginOpen, login, logout, error }),
-    [session, loading, loginOpen, login, logout, error]
+    () => ({ isAdmin: !!session, loading, loginOpen, setLoginOpen, login, logout, error, gate, refreshGate, notice, clearNotice, expiresAt }),
+    [session, loading, loginOpen, login, logout, error, gate, refreshGate, notice, clearNotice, expiresAt]
   );
 
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>;
+}
+
+export function fmtWait(sec: number) {
+  if (sec <= 0) return 'a moment';
+  const m = Math.ceil(sec / 60);
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'}`;
+  const h = Math.floor(m / 60), r = m % 60;
+  if (h < 48) return `${h} h${r ? ` ${r} min` : ''}`;
+  return `${Math.round(h / 24)} days`;
 }
 
 export function useAdmin() {

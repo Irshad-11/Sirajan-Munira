@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Plus, MessageCircleQuestion, Quote, Bookmark, X, Loader2, CornerDownRight, Pin, Pencil, Trash2, Check, StickyNote, Users, Save } from 'lucide-react';
-import { useAdmin } from '../../lib/context';
+import { useAdmin, useTrackView } from '../../lib/context';
 import { getSiteSetting, setSiteSetting } from '../../lib/supabase';
 import { savedQuestions, saveTopic, saveTag, deleteTopic, deleteTag } from '../../lib/qna';
 import { docToPlainText } from '../../lib/richtext';
@@ -9,7 +9,7 @@ import { Crumbs, AvatarStack, Importance, fmtDate, useQna } from './parts';
 import type { QPerson } from '../../lib/qna';
 import { QuestionForm } from './QnaForms';
 import type { QnaData } from './parts';
-import { AiBox, AiSpark } from './Ai';
+import { AiBox, AskAiButton } from './Ai';
 import { aiPromptAll, allUrls } from './aiContext';
 import { NotesHotkey, openNoteCapture, useNotes } from './Notes';
 import { useCounts } from './Thread';
@@ -35,7 +35,6 @@ function QnaBanner({ isAdmin, onAi }: { isAdmin: boolean; onAi: () => void }) {
     const t = setInterval(() => setI((x) => (x + 1) % n), 7000);
     return () => clearInterval(t);
   }, [n, i]);
-  const q = quotes[i % n] || DEFAULT_QUOTES[0];
   const saveQuotes = async () => { const v = (edit || []).filter((x) => x.text.trim()); try { await setSiteSetting('qna_banner', { quotes: v }); setQuotes(v.length ? v : DEFAULT_QUOTES); setEdit(null); setI(0); setMsg(''); } catch (e: any) { setMsg(e?.message || 'Not saved'); } };
   // swipe (touch or mouse drag) to change the quote; vertical scroll stays untouched
   const down = (e: React.PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY }; };
@@ -49,13 +48,18 @@ function QnaBanner({ isAdmin, onAi }: { isAdmin: boolean; onAi: () => void }) {
       <div className="qn-banner__in">
         <p className="qn-eyebrow"><MessageCircleQuestion size={14} aria-hidden="true" /> Questions and answers</p>
         <h1>QnA</h1>
-        <figure key={i} className="qn-quote" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} aria-roledescription="carousel" aria-label="Quotes, swipe to change">
-          <Quote size={16} aria-hidden="true" />
-          <blockquote>{q.text}</blockquote>
-          {q.by && <figcaption>{q.by}</figcaption>}
-        </figure>
+        {/* Every quote is laid out in the same grid cell, so the box is always as tall as the longest
+            quote: changing quotes never makes the page jump up or down. */}
+        <div className="qn-quote qn-quote--stack" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { drag.current = null; }} aria-roledescription="carousel" aria-label="Quotes, swipe to change">
+          {quotes.map((x, k) => (
+            <figure key={k} className={`qn-quote__slide${k === i % n ? ' is-on' : ''}`} aria-hidden={k !== i % n}>
+              <Quote size={16} aria-hidden="true" />
+              <div><blockquote>{x.text}</blockquote>{x.by && <figcaption>{x.by}</figcaption>}</div>
+            </figure>
+          ))}
+        </div>
         <div className="qn-banner__act">
-          <button className="mq-lk mq-ai-btn" onClick={onAi}><AiSpark size={16} /> Ask AI about all questions</button>
+          <AskAiButton onClick={onAi} label="Ask AI about all questions" />
           {isAdmin && !edit && <button className="mq-alink mq-alink--mut" onClick={() => setEdit(quotes.map((x) => ({ ...x })))}><Pencil size={12} /> Edit quotes</button>}
           {n > 1 && <span className="qn-dots">{quotes.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Quote ${k + 1}`} />)}</span>}
         </div>
@@ -128,6 +132,7 @@ function Sidebar({ d, facets, sel, setP, onClose, isAdmin }: { isAdmin: boolean;
 }
 
 export default function QnaHome() {
+  useTrackView('site', 'qna');
   const { isAdmin } = useAdmin();
   const d = useQna();
   const [sp, setSp] = useSearchParams();

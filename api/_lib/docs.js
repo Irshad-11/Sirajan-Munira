@@ -6,7 +6,7 @@ export function answerFormat(site, ex = []) {
   const a = ex[0], b = ex[1] || ex[0];
   return `## ANSWER FORMAT
 Topic question ("what do the books say about X"): show only what these books contain. No intro, summary, opinion or disclaimer.
-Group the findings under short Bengali sub-theme headings. One line per finding, each id once:
+Group the findings under short sub-theme headings in the language of the user's question (Bengali by default). One line per finding, each id once:
 “exact quote, max 15 words” (<short>, p.<pdf_page>) → <finding id>
 - <short> = the "short" column of ${site}/index.tsv (first 1–2 words of the title), identical on every line of that book. Never a letter code.
 - Quote = copied exactly from first_words in the book's index.tsv or from fetched text, never reworded. No exact text available (semantic hit): write “title only”.
@@ -23,9 +23,16 @@ ${exLine(a)}${b && b !== a ? '\n' + exLine(b) : ''}
 1. Read ${site}/index.tsv (books). 2. In each book's keywords file look up several word PREFIXES (Bengali inflects: নামাজ, নামাজের) and spellings/synonyms (${site}/synonyms.txt); note the finding numbers. 3. Read those rows of the book's index.tsv. 4. Open ${site}/f/<id>.txt only if the context is unclear. Read index and keyword files to their END marker ("NEXT:" = continues). Cover all books.`;
 }
 
+/** The one-URL way, for assistants that cannot download files or build query strings (ChatGPT, Gemini, Copilot). */
+export function fastest(site) {
+  return `## FASTEST: one URL per question (no downloads, no code)
+Open ${site}/ai/ask/<question> — plain text with the best-matching findings (full text, book, original PDF page, ID), found by meaning: Bengali or English, a few words or a description of an event, spelling variants included. Percent-encode the question (space = %20). Example: ${site}/ai/ask/${encodeURIComponent('গাদীরে খুম')}  ·  ${site}/ai/ask/${encodeURIComponent('cloak hadith')}
+More results: follow "MORE RESULTS:" at the end. That page already has everything needed to answer (text, page, ID): quote from its TEXT; the static-file method below is only for agents that want to read whole books. All findings as one list: ${site}/ai/catalog.txt. Short guide: ${site}/ai.txt`;
+}
+
 export function tiers(site) {
   return `Tools: browsing = follow the links; uploaded files only = use those; code execution = download the TSVs and grep by word prefix; API / GPT actions = ${site}/openapi.json.
-Live search, only if you can build URLs (static files are enough otherwise): ${site}/ai-integration/search?q=<query>&mode=auto|exact|keyword|semantic&book=<key>&limit=20 (if next_offset is set, repeat with &offset=<next_offset>); ${site}/ai-integration/verify?text=<quote>&book=<key>. Percent-encode Bengali as UTF-8 first (space = %20).`;
+Search API (JSON, same engine as /ai/ask): ${site}/ai-integration/search?q=<query>&mode=auto|exact|keyword|semantic&book=<key>&limit=20 (if next_offset is set, repeat with &offset=<next_offset>); ${site}/ai-integration/verify?text=<quote>&book=<key>. Percent-encode Bengali as UTF-8 first (space = %20).`;
 }
 
 export const moreFiles = (site) => `## Whole books, bulk, Q&A (use only when asked; larger than the index files)
@@ -43,6 +50,8 @@ description: Research the Sirājan Munīrā archive (Bengali findings from Arabi
 
 Site: ${site}
 
+${fastest(site)}
+
 ${answerFormat(site, ex)}
 
 ## Files
@@ -59,13 +68,16 @@ ${tiers(site)}
 
 export const searchMd = (site) => `# Search — Sirājan Munīrā
 
+## Easiest: one URL (any assistant)
+${site}/ai/ask/<question> — plain text, ranked by meaning. It understands Bengali and English, inflected forms (নবীর, কারবালায়), spelling variants (গাদীর/গাদির, নামাজ/নামায), named topics in English (Ghadir, cloak hadith, Karbala) and events described in your own words. Each result has the finding's full text, book, original PDF page, ID and why it matched. Page 2: add ?page=2.
+
 ## Without any API (static files)
 1. ${site}/index.tsv → book list. 2. \`${site}/book/<key>/keywords.tsv\` → word, count, finding numbers (parts chain through END markers). 3. Grep by word prefix and spelling variants; Bengali inflects. 4. Map numbers to rows in \`${site}/book/<key>/index.tsv\`. 5. Confirm with ${site}/f/<id>.txt.
 Synonyms: ${site}/synonyms.txt. Spelling variants to try: ী/ি, ূ/ু, ড়/ঢ় written with or without nukta, য়, ো.
 
 ## With the API
-GET ${site}/ai-integration/search — parameters: q (required), mode (auto|exact|keyword|semantic), book (key), limit 1–50, offset. The server accepts raw or percent-encoded Bengali, but fetch tools often reject raw Bengali and spaces, so ALWAYS percent-encode UTF-8 (space = %20) and keep the URL exactly as built. If next_offset is not null, repeat with &offset=<next_offset>.
-mode: auto | exact (whole phrase) | keyword (all words; synonyms and spelling variants applied) | semantic (meaning only; never shown as a quote)
+GET ${site}/ai-integration/search — parameters: q (required; also accepted as query/question), mode (auto|exact|keyword|semantic), book (key), limit 1–50, offset. Results are ranked by relevance (0–1) and say what matched (understood_as, why). The server accepts raw or percent-encoded Bengali, but fetch tools often reject raw Bengali and spaces, so ALWAYS percent-encode UTF-8 (space = %20) and keep the URL exactly as built. If next_offset is not null, repeat with &offset=<next_offset>.
+mode: auto | exact (whole phrase) | keyword (all words; word forms and spelling variants applied) | semantic (meaning: topic lexicon + embeddings; quote only text you can see)
 OpenAPI: ${site}/openapi.json
 `;
 

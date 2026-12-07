@@ -17,7 +17,7 @@ import { CuratorNote } from '../components/Disclaimer';
 import { AuthorQuote } from '../components/AuthorQuote';
 import { copyToClipboard } from '../lib/richtext';
 import { siteOrigin } from '../lib/ai';
-import { AiLogoCycle } from '../components/AiBits';
+import { AiLogoCycle, AppLogo } from '../components/AiBits';
 import { DykSection, DateBand } from '../components/Dyk';
 import { useQna } from './qna/parts';
 import { fmtDate } from './qna/parts';
@@ -329,6 +329,58 @@ function VisualContact() {
   );
 }
 
+
+// AI Integration demo: question → copy prompt → paste in ChatGPT / Gemini / Claude → the AI reads the site's
+// plain-text link → reply with finding IDs → paste the ID in Find by ID. Sample content only.
+const AI_DEMO_Q = 'গাদীরে খুম নিয়ে বইগুলোতে কী আছে?';
+const AI_PHASES = [2600, 2200, 2600, 2600, 2600];
+function VisualAI() {
+  const [ph, setPh] = useState(0);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { setPh(3); setTyped(AI_DEMO_Q); return; }
+    const t = window.setTimeout(() => setPh((x) => (x + 1) % AI_PHASES.length), AI_PHASES[ph]);
+    return () => window.clearTimeout(t);
+  }, [ph]);
+  useEffect(() => {
+    if (ph !== 0) return;
+    const chars = Array.from(AI_DEMO_Q); let i = 0; setTyped('');
+    const id = window.setInterval(() => { i++; setTyped(chars.slice(0, i).join('')); if (i >= chars.length) window.clearInterval(id); }, 55);
+    return () => window.clearInterval(id);
+  }, [ph]);
+  const apps = [{ id: 'chatgpt', n: 'ChatGPT' }, { id: 'gemini', n: 'Gemini' }, { id: 'claude', n: 'Claude' }];
+  return (
+    <div className={`hg-vis hg-vis--ai ai-ph${ph}`} aria-hidden="true">
+      <div className="hga-row hga-ask">
+        <span className="hga-label">১ · প্রশ্ন</span>
+        <span className="hga-input">{ph === 0 ? typed : AI_DEMO_Q}{ph === 0 && <span className="hg-caret" />}</span>
+        <span className={`hga-copy${ph >= 1 ? ' is-done' : ''}`}>{ph >= 1 ? <><Check size={11} /> কপি</> : <><Copy size={11} /> Copy prompt</>}</span>
+      </div>
+      <div className="hga-row hga-apps">
+        <span className="hga-label">২ · AI-তে paste</span>
+        {apps.map((a, i) => <span key={a.id} className={`hga-app hga-app--${a.id}`} style={{ ['--d' as any]: `${i * 140}ms` }}><AppLogo id={a.id} size={13} /> {a.n}</span>)}
+      </div>
+      <div className="hga-row hga-read">
+        <span className="hga-label">৩ · AI পড়ছে</span>
+        <span className="hga-link"><Globe2 size={11} /> /ai/ask/গাদীরে-খুম…</span>
+        <span className="hga-bar"><span /></span>
+        <small className="hga-count">৩৩ findings · ৪ বই</small>
+      </div>
+      <div className="hga-row hga-reply">
+        <span className="hga-label">৪ · উত্তর + ID</span>
+        <span className="hga-cite">“আমি যার মাওলা…” (ফাযায়েলে, p.১৪৫) → <b className="hga-id">c0000000-…0001</b></span>
+        <span className="hga-cite">“তাবলীগের আয়াত…” (তাফসীরুল, p.১৬৮) → <b className="hga-id hga-id--2">c0000000-…0023</b></span>
+      </div>
+      <div className="hga-row hga-find">
+        <span className="hga-label">৫ · Find by ID</span>
+        <span className="hga-fbox"><Fingerprint size={12} /> <span className="hga-fid">c0000000-…0001</span></span>
+        <span className="hga-open"><Check size={11} /> finding খুলে গেছে</span>
+      </div>
+    </div>
+  );
+}
+
 const GUIDE_STEPS: GuideStep[] = [
   {
     id: 'source',
@@ -406,6 +458,26 @@ const GUIDE_STEPS: GuideStep[] = [
     ),
     cta: { to: '/search', label: 'সার্চ করে দেখুন' },
     Visual: VisualSearch,
+  },
+  {
+    id: 'ai',
+    icon: Bot,
+    tab: 'AI Integration',
+    hint: 'ChatGPT, Gemini, Claude দিয়ে খুঁজুন',
+    title: 'AI দিয়ে সব বইয়ে খুঁজুন: AI Integration',
+    body: (
+      <>
+        <p>ChatGPT, Gemini বা Claude দিয়েও এই আর্কাইভে খুঁজতে পারবেন। AI সাইটের findings পড়ে আপনার প্রশ্নের <strong>অর্থের সঙ্গে মেলে</strong> এমন findings বের করে দেয়, সঙ্গে বইয়ের নাম, মূল PDF-এর পৃষ্ঠা আর <strong>finding ID</strong>।</p>
+        <ol className="hg-steps">
+          <li><Link to="/ai-integration"><strong>AI Integration</strong></Link> পাতায় প্রশ্ন লিখুন, তারপর আপনার AI বেছে নিন: ChatGPT, Gemini বা Claude।</li>
+          <li><strong>Copy prompt</strong> চাপুন, AI-তে paste করে পাঠান। Prompt-এ আপনার প্রশ্নসহ একটা লিংক থাকে; AI সেটা খুলে সংশ্লিষ্ট findings পড়ে নেয়, ফাইল download করতে হয় না।</li>
+          <li>উত্তরে আসা ID কপি করে <Link to="/search#find-id"><strong>Search → Find by ID</strong></Link>-এ paste করুন; সরাসরি সেই finding খুলবে। অনেকগুলো ID হলে <Link to="/collections/import">Collection import</Link>-এ একসঙ্গে রাখতে পারবেন।</li>
+        </ol>
+        <p className="hg-pages">যে পাতাগুলো লাগবে: <Link to="/ai-integration">AI Integration</Link> · <Link to="/search">Search</Link> · <Link to="/collections/import">Collection import</Link> · <Link to="/export">Export</Link></p>
+      </>
+    ),
+    cta: { to: '/ai-integration', label: 'AI Integration খুলুন', primary: true },
+    Visual: VisualAI,
   },
   {
     id: 'contact',
@@ -977,9 +1049,9 @@ export default function Landing() {
         <RevealSection className="landing-section">
           <h2>What's inside</h2>
           <div className="landing-features">
-            {FEATURES.map(f => (
-              <div key={f.title} className="landing-feature">
-                <f.icon size={20} />
+            {FEATURES.map((f, i) => (
+              <div key={f.title} className={`landing-feature lf-anim lf-m${i % 4}`} style={{ ['--lf-d' as any]: `${(i % 6) * -1.3}s` }}>
+                <span className="lf-bg" aria-hidden="true"><f.icon size={92} strokeWidth={1.25} /></span>
                 <h3>{f.title}</h3>
                 <p className="muted">{f.body}</p>
               </div>
@@ -1036,6 +1108,67 @@ export default function Landing() {
 }
 
 const LANDING_CSS = `
+
+/* v11 — reader's guide: AI Integration demo */
+.hg-steps { margin:.2rem 0 .7rem; padding-left:1.25rem; line-height:1.9; font-size:.95rem; }
+.hg-steps li { margin:.15rem 0; } .hg-steps a { color:inherit; }
+.hg-pages { font-size:.86rem !important; color:var(--muted); }
+.hg-pages a { color:var(--accent); font-weight:600; }
+.hg-vis--ai { display:flex; flex-direction:column; gap:.38rem; max-width:400px; font-size:.74rem; }
+.hga-row { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem .4rem; padding:.38rem .55rem; border:1px solid var(--border); border-radius:9px;
+  background:var(--surface); opacity:.35; filter:saturate(.4); transition:opacity .4s, filter .4s, border-color .4s, box-shadow .4s, transform .4s; }
+.hga-label { flex:none; font-size:.62rem; font-weight:700; letter-spacing:.04em; color:var(--muted); min-width:4.9rem; }
+.hga-input { flex:1 1 9rem; min-width:0; color:var(--fg); }
+.hga-copy { flex:none; display:inline-flex; align-items:center; gap:.25rem; padding:.16rem .45rem; border-radius:999px; border:1px solid var(--accent); color:var(--accent); font-weight:700; font-size:.64rem; }
+.hga-copy.is-done { background:var(--accent); color:#fff; }
+.hga-app { display:inline-flex; align-items:center; gap:.25rem; padding:.14rem .45rem; border-radius:999px; border:1px solid var(--border); font-weight:600; font-size:.66rem; }
+.hga-link { display:inline-flex; align-items:center; gap:.25rem; font-family:ui-monospace,Menlo,monospace; font-size:.64rem; color:var(--accent); }
+.hga-bar { flex:1 1 60px; height:5px; border-radius:3px; background:color-mix(in srgb, var(--fg) 9%, transparent); overflow:hidden; }
+.hga-bar span { display:block; height:100%; width:100%; background:linear-gradient(90deg,#10a37f,#4285f4,#d97757); transform:scaleX(0); transform-origin:left; }
+.hga-count { font-size:.62rem; font-weight:700; color:var(--muted); }
+.hga-cite { flex:1 1 100%; min-width:0; color:var(--fg); line-height:1.5; }
+.hga-id { font-family:ui-monospace,Menlo,monospace; font-size:.62rem; padding:.05rem .3rem; border-radius:4px; background:color-mix(in srgb, var(--accent) 12%, transparent); color:var(--accent); }
+.hga-fbox { flex:1 1 8rem; display:inline-flex; align-items:center; gap:.3rem; padding:.18rem .45rem; border:1px dashed var(--accent); border-radius:6px; color:var(--muted); font-family:ui-monospace,Menlo,monospace; font-size:.62rem; }
+.hga-fid { opacity:0; transition:opacity .3s; }
+.hga-open { display:inline-flex; align-items:center; gap:.25rem; font-weight:700; color:#2f7d4f; opacity:0; transition:opacity .3s .5s; }
+/* the active step lights up; earlier steps stay readable */
+.ai-ph0 .hga-ask, .ai-ph1 .hga-apps, .ai-ph2 .hga-read, .ai-ph3 .hga-reply, .ai-ph4 .hga-find { opacity:1; filter:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); transform:translateX(3px); }
+.ai-ph1 .hga-ask, .ai-ph2 .hga-ask, .ai-ph2 .hga-apps, .ai-ph3 .hga-ask, .ai-ph3 .hga-apps, .ai-ph3 .hga-read, .ai-ph4 .hga-ask, .ai-ph4 .hga-apps, .ai-ph4 .hga-read, .ai-ph4 .hga-reply { opacity:.8; filter:none; }
+.ai-ph1 .hga-app { animation:hgaPop .5s cubic-bezier(.3,1.5,.6,1) both; animation-delay:var(--d); }
+.ai-ph1 .hga-app--gemini { border-color:#4285f4; box-shadow:0 0 0 3px rgba(66,133,244,.15); }
+.ai-ph2 .hga-bar span { animation:hgaFill 2.2s ease-out forwards; }
+.ai-ph2 .hga-bar span, .ai-ph3 .hga-bar span, .ai-ph4 .hga-bar span { transform:scaleX(1); }
+.ai-ph2 .hga-bar span { transform:scaleX(0); }
+.ai-ph3 .hga-cite { animation:hgChip .45s ease both; } .ai-ph3 .hga-cite + .hga-cite { animation-delay:.35s; }
+.ai-ph3 .hga-id:not(.hga-id--2) { animation:hgaPulse 1.1s ease-in-out .9s 2; }
+.ai-ph4 .hga-fid, .ai-ph4 .hga-open { opacity:1; }
+@keyframes hgaPop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+@keyframes hgaFill { to { transform:scaleX(1); } }
+@keyframes hgaPulse { 50% { box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .hga-row { transition:none; } .hg-vis--ai * { animation:none !important; } }
+@media (max-width:520px) { .hga-label { min-width:0; flex-basis:100%; } }
+
+/* v11 — What's inside: the feature's own icon, large, drifting in the card's background */
+.landing-feature.lf-anim { position:relative; overflow:hidden; isolation:isolate; margin:0; padding:1rem 1rem 1rem 1rem; border:1px solid color-mix(in srgb, var(--fg) 10%, transparent); border-radius:12px;
+  background:linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent) 4%, var(--surface))); transition:border-color .25s, transform .25s, box-shadow .25s; }
+.landing-feature.lf-anim h3 { position:relative; margin-top:0; padding-right:2.6rem; }
+.landing-feature.lf-anim p { position:relative; }
+.lf-bg { position:absolute; right:-14px; bottom:-16px; z-index:-1; color:var(--accent); opacity:.13; pointer-events:none; line-height:0;
+  animation:lfFloat 9s ease-in-out infinite; animation-delay:var(--lf-d, 0s); transform-origin:60% 60%; }
+.lf-bg svg { display:block; }
+.lf-bg svg * { stroke-dasharray:420; stroke-dashoffset:0; }
+.lf-m1 .lf-bg { animation-name:lfSway; } .lf-m2 .lf-bg { animation-name:lfDrift; } .lf-m3 .lf-bg { animation-name:lfBreathe; }
+.landing-feature.lf-anim:hover { border-color:color-mix(in srgb, var(--accent) 45%, transparent); transform:translateY(-2px); box-shadow:0 10px 24px -16px rgba(0,0,0,.35); }
+.landing-feature.lf-anim:hover .lf-bg { opacity:.22; }
+.landing-feature.lf-anim:hover .lf-bg svg * { animation:lfDraw 1.6s ease both; }
+.reveal-in .lf-bg svg * { animation:lfDraw 2.2s ease both; }
+@keyframes lfFloat { 0%,100% { transform:translate(0,0) rotate(-6deg); } 50% { transform:translate(-6px,-10px) rotate(4deg); } }
+@keyframes lfSway { 0%,100% { transform:rotate(-10deg) scale(1); } 50% { transform:rotate(8deg) scale(1.05); } }
+@keyframes lfDrift { 0%,100% { transform:translate(0,0); } 33% { transform:translate(-10px,-4px); } 66% { transform:translate(-3px,-12px); } }
+@keyframes lfBreathe { 0%,100% { transform:scale(.94) rotate(-4deg); opacity:.11; } 50% { transform:scale(1.07) rotate(3deg); opacity:.18; } }
+@keyframes lfDraw { from { stroke-dashoffset:420; } to { stroke-dashoffset:0; } }
+@media (prefers-reduced-motion: reduce) { .lf-bg, .lf-bg svg * { animation:none !important; } }
+@media (max-width:720px) { .landing-feature.lf-anim { margin:0; padding:.9rem .95rem; } }
 .lnd-ai{padding-top:1.6rem}
 .lnd-ai__p{margin:0 0 .6rem;color:var(--muted);line-height:1.9;max-width:60ch}
 .lnd-ai__links{display:flex;gap:1.4rem;margin:0}

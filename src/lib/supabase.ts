@@ -539,6 +539,19 @@ export function getAnonVisitorId(): string {
   }
 }
 
+/** Coarse, non-personal context for analytics: device class, referring site (host only), language, path. */
+function eventMeta() {
+  try {
+    const ua = navigator.userAgent || '';
+    const device = /iPad|Tablet/.test(ua) ? 'tablet' : /Mobi|iPhone|Android/.test(ua) ? 'mobile' : 'desktop';
+    let ref = '';
+    try { const r = document.referrer ? new URL(document.referrer) : null; if (r && r.host !== location.host) ref = r.host.replace(/^www\./, ''); } catch { /* ignore */ }
+    let utm = ''; try { utm = new URLSearchParams(location.search).get('utm_source') || ''; } catch { /* ignore */ }
+    return { device, ref: utm || ref, lang: (navigator.language || '').slice(0, 2), path: location.pathname.slice(0, 120) };
+  } catch { return null; }
+}
+let metaColumn = true; // false once the database says analytics_events.meta does not exist (migration 20261208 not run)
+
 export async function trackEvent(
   eventType: 'view' | 'interact',
   targetType: 'book' | 'heading' | 'category' | 'site',
@@ -546,12 +559,14 @@ export async function trackEvent(
 ): Promise<void> {
   try {
     const anon_visitor_id = getAnonVisitorId();
-    await supabase.from('analytics_events').insert({
-      event_type: eventType,
-      target_type: targetType,
-      target_id: targetId,
-      anon_visitor_id,
-    });
+    const row: Record<string, any> = { event_type: eventType, target_type: targetType, target_id: targetId, anon_visitor_id };
+    if (metaColumn) {
+      const { error } = await supabase.from('analytics_events').insert({ ...row, meta: eventMeta() });
+      if (!error) return;
+      if (!/meta/i.test(error.message || '')) return;
+      metaColumn = false;
+    }
+    await supabase.from('analytics_events').insert(row);
   } catch {
     // analytics are non-critical
   }

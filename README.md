@@ -55,12 +55,18 @@ rather than split into many tiny ones (see `src/lib`, `src/components`,
   Collections, Drafts, Search, Analytics, Landing, static pages)
 - `supabase/schema.sql` — full schema, RLS policies, storage bucket, demo data
 
-## Data export / import
+## Backup (v11)
 
-As admin, the Analytics page has an **Export all data (JSON)** button producing
-a portable snapshot of every table (Storage file URLs are included inline —
-download those separately from Supabase Storage if you need a full offline
-mirror), plus a matching **Import JSON** control.
+As admin, **More → Backend Backup** (`/admin/backup`) explains how the backend runs, shows the live schema
+and walks through a complete standalone backup on Ubuntu with the scripts in `scripts/backup/`
+(database incl. Auth users, every Storage file, Edge Functions, secrets, verification). The quick browser
+export/import (JSON + ZIP of linked files) lives there too. See `scripts/backup/README.md`.
+
+## Login security (v11)
+
+**More → Login security** (`/admin/security`): active logins per device, remote logout, login history,
+failed attempts with device/IP, locks. Logins end after 3 days; 3 failed tries → 10-minute lock that doubles.
+Needs `supabase/migrations/20261208_v11_security_backup.sql` (run once in the SQL Editor).
 
 ## Notes & known trade-offs
 
@@ -79,6 +85,8 @@ Deploy on Vercel as usual. `vercel.json` rewrites the AI URLs to one serverless 
 
 | URL | What |
 |---|---|
+| `/ai/ask/<question>` | **One link per question** (v11): best findings by meaning, full text, page, ID — plain text for ChatGPT, Gemini, Claude |
+| `/ai/catalog.txt`, `/ai.txt` | Every finding in one list · short guide for assistants |
 | `/llms.txt` | Index of books + collections for AI agents |
 | `/ai-integration` | Human guide, prompt generator |
 | `/ai-integration/SKILL.md`, `SEARCH.md`, `CITATION.md` | Raw instructions for agents |

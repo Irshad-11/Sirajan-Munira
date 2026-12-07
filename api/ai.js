@@ -7,13 +7,15 @@ import {
   renderLlms, renderOpenApi, qualityReport, exampleFindings, searchFindings, verifyText,
 } from './_lib/core.js';
 import * as docs from './_lib/docs.js';
+import { askText, catalogText, aiGuide, searchJson } from './_lib/ask.js';
 import { renderBookMd, renderBookMeta, bulkZip, loadQna, qnaIndexTsv, qnaQuestionTxt, qnaFullTxt, qnaThread, qnaThreadTxt, qnaThreadMd, qnaAiGuide } from './_lib/extra.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': '*' };
 const CACHE = 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600';
 const TEXT = 'text/plain; charset=utf-8';
 const JSONT = 'application/json; charset=utf-8';
-const TSV = 'text/tab-separated-values; charset=utf-8';
+// TSV files are served as text/plain so chat assistants (ChatGPT, Gemini …) read them instead of treating them as downloads.
+const TSV = 'text/plain; charset=utf-8';
 const num = (v, d = 1) => (v === undefined || v === '' ? d : Number(v));
 const safeName = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '').slice(0, 60) || 'book';
 
@@ -25,7 +27,7 @@ function params(req) {
 function send(req, res, status, body, type, extra = {}) {
   res.statusCode = status;
   res.setHeader('Content-Type', type);
-  for (const [k, v] of Object.entries({ ...CORS, ...extra })) res.setHeader(k, v);
+  for (const [k, v] of Object.entries({ ...CORS, 'X-Content-Type-Options': 'nosniff', ...(String(type).startsWith('text/') && !extra['Content-Disposition'] ? { 'Content-Disposition': 'inline' } : {}), ...extra })) res.setHeader(k, v);
   if (status === 200 && typeof body === 'string' && body.length > 0) {
     const etag = 'W/"' + createHash('sha1').update(body).digest('hex').slice(0, 20) + '"';
     res.setHeader('ETag', etag);
@@ -100,13 +102,17 @@ export default async function handler(req, res) {
         const full = p.full === '1';
         return p.format === 'json' ? out(collectionJson(m, site, full), JSONT) : out(renderCollectionTxt(m, site, full));
       }
-      case 'search': return send(req, res, 200, JSON.stringify(await searchFindings(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=60' });
+      case 'search': return send(req, res, 200, JSON.stringify(await searchJson(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=120' });
+      case 'search-legacy': return send(req, res, 200, JSON.stringify(await searchFindings(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=60' });
+      case 'ask': return send(req, res, 200, await askText(site, p), TEXT, { 'Cache-Control': 'public, max-age=0, s-maxage=120, stale-while-revalidate=600' });
+      case 'catalog': return out(await catalogText(site, p));
+      case 'ai-guide': return out(aiGuide(site));
       case 'verify': return send(req, res, 200, JSON.stringify(await verifyText(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=60' });
       default: throw new HttpError(404, 'Unknown AI route.');
     }
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
-    const wantsJson = ['search', 'verify', 'quality'].includes(p.route) || p.format === 'json';
+    const wantsJson = ['search', 'search-legacy', 'verify', 'quality'].includes(p.route) || p.format === 'json';
     const msg = e instanceof HttpError ? e.message : `Unexpected error: ${e.message}`;
     return send(req, res, status, wantsJson ? JSON.stringify({ error: msg }) : `Error ${status}: ${msg}\n`, wantsJson ? JSONT : TEXT);
   }

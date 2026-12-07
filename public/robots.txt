@@ -1,0 +1,4 @@
+# Sirājan Munīrā — every page may be read by search engines and AI assistants.
+# AI assistants: start at /llms.txt, or ask one question per URL: /ai/ask/<question>
+User-agent: *
+Allow: /

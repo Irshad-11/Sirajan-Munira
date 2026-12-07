@@ -12,7 +12,7 @@ export { SYNONYM_GROUPS };
 
 const env = (k) => process.env[k] || process.env['VITE_' + k] || '';
 export const supaUrl = () => env('SUPABASE_URL').replace(/\/+$/, '');
-const anonKey = () => env('SUPABASE_ANON_KEY');
+export const anonKey = () => env('SUPABASE_ANON_KEY');
 
 export const PART_BYTES = Number(process.env.AI_PART_BYTES) || 60_000; // ~60 KB: fits agent fetch tools that truncate around 50-80 KB
 
@@ -110,7 +110,7 @@ export function firstWordsOf(text, n = 12) {
   return w.slice(0, n).join(' ') + (w.length > n ? ' …' : '');
 }
 
-function buildFinding(row, book, site, idx) {
+export function buildFinding(row, book, site, idx) {
   const blocks = docToBlocks(row.content);
   const firstHeading = blocks[0]?.type === 'heading' ? blocks[0] : null;
   const title = normalize(row.title_text) || firstHeading?.text || blocks[0]?.text || '(untitled)';
@@ -368,7 +368,7 @@ export async function loadFinding(id, site) {
 }
 
 export function renderFindingTxt({ f, book }) {
-  return ['TYPE: finding', `BOOK: ${book.title}${book.author ? ` — ${book.author}` : ''}`, `BOOK-KEY: ${book.alias}`, 'LANGUAGE: bn', `TITLE: ${f.title}`,
+  return ['TYPE: finding', `BOOK: ${book.title}${book.author ? ` — ${book.author}` : ''}`, `BOOK SHORT: ${shortOf(book.title)}`, `BOOK-KEY: ${book.alias}`, 'LANGUAGE: bn', `TITLE: ${f.title}`,
     `ID: ${f.heading_id}`, `PDF PAGE: ${pageOf(f)}`, `LINK: ${f.permalink}`, `ORIGINAL SOURCE PDF: ${book.pdf || 'not available'}`, `UPDATED: ${f.updated_at}`, '', '='.repeat(60), '',
     ...f.passages.map((p) => (p.type === 'quote' ? '> ' : p.type === 'list_item' ? '- ' : '') + p.text), '', 'END OF FINDING - complete'].join('\n') + '\n';
 }
@@ -446,7 +446,7 @@ export async function renderLlms(site, docs) {
   const totalFindings = counts.reduce((a, c) => a + (c || 0), 0);
   const version = sha(books.map((b, i) => `${b.id}|${b.updated_at}|${counts[i]}`).join('\n'), 10);
   const L = [];
-  L.push('# Sirājan Munīrā', '', `> Archive of Bengali research findings from original Arabic/Urdu books. ${books.length} books, ${totalFindings} findings, each with an id and the original-PDF page.`, '', docs.answerFormat(site, ex), '', docs.tiers(site), '',
+  L.push('# Sirājan Munīrā', '', `> Archive of Bengali research findings from original Arabic/Urdu books. ${books.length} books, ${totalFindings} findings, each with an id and the original-PDF page.`, '', docs.fastest(site), '', docs.answerFormat(site, ex), '', docs.tiers(site), '',
     '## Start here (static files, no query building needed)',
     `- ${site}/index.tsv — list of all books with their index / text / keyword URLs (read this first)`,
     `- ${site}/synonyms.txt — synonym groups for searching`, `- ${site}/openapi.json — API description for custom GPTs / agents`, '',
@@ -468,9 +468,11 @@ export async function renderOpenApi(site) {
   const q = (name, d, extra = {}) => ({ name, in: 'query', required: false, description: d, schema: { type: 'string', ...extra } });
   const txt = { '200': { description: 'text', content: { 'text/plain': { schema: { type: 'string' } } } } };
   return JSON.stringify({
-    openapi: '3.1.0', info: { title: 'Sirājan Munīrā', version: '1.0.0', description: 'Bengali findings from original Arabic/Urdu books. Read-only.' }, servers: [{ url: site }],
+    openapi: '3.1.0', info: { title: 'Sirājan Munīrā', version: '1.1.0', description: 'Bengali findings from original Arabic/Urdu books. Read-only.' }, servers: [{ url: site }],
     paths: {
-      '/ai-integration/search': { get: { operationId: 'searchFindings', summary: 'Search findings across all books (or one book)', parameters: [{ ...q('q', 'Query (Bengali or English)'), required: true }, q('mode', 'auto|exact|keyword|semantic', { enum: ['auto', 'exact', 'keyword', 'semantic'] }), q('book', 'Book key (slug or ASCII alias)'), q('limit', 'Max results (1-50)', { type: 'integer' }), q('offset', 'Paging offset', { type: 'integer' })], responses: { '200': { description: 'JSON results with title, book, pdf_page_number, first_words, permalink' } } } },
+      '/ai/ask/{q}': { get: { operationId: 'askFindings', summary: 'Best-matching findings for a question, by meaning, as plain text with full finding text (Bengali or English)', parameters: [{ name: 'q', in: 'path', required: true, description: 'The question (percent-encoded)', schema: { type: 'string' } }, q('page', 'Result page (1, 2, …)', { type: 'integer' }), q('book', 'Book key to search only one book')], responses: txt } },
+      '/ai/catalog.txt': { get: { operationId: 'catalog', summary: 'Every finding: ID | PDF page | title (chained parts: ?part=N)', parameters: [q('part', 'Part number', { type: 'integer' })], responses: txt } },
+      '/ai-integration/search': { get: { operationId: 'searchFindings', summary: 'Search findings across all books (or one book), ranked by relevance; understands meaning, word forms and spelling variants', parameters: [{ ...q('q', 'Query (Bengali or English)'), required: true }, q('mode', 'auto|exact|keyword|semantic', { enum: ['auto', 'exact', 'keyword', 'semantic'] }), q('book', 'Book key (slug or ASCII alias)'), q('limit', 'Max results (1-50)', { type: 'integer' }), q('offset', 'Paging offset', { type: 'integer' })], responses: { '200': { description: 'JSON results with title, book, pdf_page_number, first_words, permalink' } } } },
       '/ai-integration/verify': { get: { operationId: 'verifyQuotation', summary: 'Check whether a quotation exists in a published finding', parameters: [{ ...q('text', 'Quoted text'), required: true }, q('book', 'Book key')], responses: { '200': { description: 'exact_match | partial_match | no_match' } } } },
       '/f/{id}.txt': { get: { operationId: 'getFinding', summary: 'One finding as plain text', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], responses: txt } },
       '/index.tsv': { get: { operationId: 'listBooks', summary: 'Books with index/text/keyword URLs', responses: txt } },
@@ -552,7 +554,7 @@ function snippetFrom(blocks, needles, max = 320) {
 
 export async function searchFindings(site, { q, mode = 'auto', book, limit = 20, offset = 0 }) {
   q = normalize(q);
-  if (q.length < 2) throw new HttpError(400, 'Query "q" must be at least 2 characters.');
+  if (q.length < 2) throw new HttpError(400, 'Query "q" must be at least 2 characters, e.g. ?q=%E0%A6%97%E0%A6%BE%E0%A6%A6%E0%A7%80%E0%A6%B0 (গাদীর).');
   limit = Math.min(50, Math.max(1, Number(limit) || 20));
   offset = Math.max(0, Number(offset) || 0);
   mode = ['auto', 'exact', 'keyword', 'semantic'].includes(mode) ? mode : 'auto';
