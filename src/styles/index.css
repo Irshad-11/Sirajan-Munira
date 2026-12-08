@@ -770,8 +770,8 @@ button.tiny { font-size: 0.7rem; }
    create a scroll container, so sticky headers and window scrolling keep working. */
 @supports (overflow: clip) { html { overflow-x: clip; } .app-shell { overflow-x: clip; } }
 .ProseMirror, .rt-content, .rich-editor { overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
-/* v11: book sources show the link label and, under it, the full raw address */
-.source-links .src-item { margin: 0.25rem 0 0.45rem; }
-.source-links .src-label { font-weight: 600; }
-.source-links .src-raw { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; line-height: 1.45; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; word-break: break-all; }
-.source-links .src-raw:hover { color: var(--accent); text-decoration: underline; }
+/* v11: book sources — the label is the link, a small button copies the address (the raw URL is printed in the PDF) */
+.source-links .src-item { display: flex; align-items: center; gap: .35rem; margin: .2rem 0 .35rem; }
+.source-links .src-label { font-weight: 600; overflow-wrap: anywhere; }
+.source-links .src-copy { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; border-radius: 4px; }
+.source-links .src-copy:hover, .source-links .src-copy:focus-visible { color: var(--accent); border-color: var(--border); }

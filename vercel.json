@@ -9,6 +9,10 @@
       "destination": "/api/ai?route=catalog"
     },
     {
+      "source": "/ai/fulltext.txt",
+      "destination": "/api/ai?route=fulltext"
+    },
+    {
       "source": "/ai/ask",
       "destination": "/api/ai?route=ask"
     },

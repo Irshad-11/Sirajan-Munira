@@ -49,6 +49,16 @@ function navHeight() {
 // Source links
 // ---------------------------------------------------------------------------
 
+function SrcCopy({ url }: { url: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <button type="button" className="src-copy" onClick={async () => { const done = await copyToClipboard(url); if (!done) window.prompt('Copy link:', url); setOk(true); setTimeout(() => setOk(false), 1500); }}
+      aria-label={ok ? 'Link copied' : 'Copy link'} title={ok ? 'Copied' : 'Copy link'}>
+      {ok ? <Check size={13} /> : <Copy size={13} />}
+    </button>
+  );
+}
+
 function SourceLinks({ links }: { links: { label: string; url: string }[] }) {
   const [showAll, setShowAll] = useState(false);
   if (!links.length) return null;
@@ -59,9 +69,9 @@ function SourceLinks({ links }: { links: { label: string; url: string }[] }) {
       <ul>
         {visible.map((l, i) => (
           <li key={i} className="src-item">
-            <a href={l.url} target="_blank" rel="noopener noreferrer" className="rt-link src-label">{l.label || l.url}</a>
-            {/* the full address stays visible (and clickable), so it can be checked, copied or read on a printout */}
-            <a href={l.url} target="_blank" rel="noopener noreferrer" className="src-raw" title="Open the original source">{l.url}</a>
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="rt-link src-label" title={l.url}>{l.label || l.url}</a>
+            {/* the raw address is printed in the PDF; here one tap copies it */}
+            <SrcCopy url={l.url} />
           </li>
         ))}
       </ul>

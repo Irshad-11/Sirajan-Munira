@@ -107,14 +107,16 @@ export async function askText(site, p) {
   L.push(`Source: ${site} (Bengali findings translated from original Arabic/Urdu books; each has the original book's PDF page and an ID).`);
   L.push('');
   L.push('HOW TO ANSWER (for the AI assistant reading this page):');
-  L.push('- Answer ONLY from the findings below that really answer the question; skip the others. No outside knowledge or opinions.');
+  L.push('- These are the RANKED MATCHES for the question. Use the findings below that really answer it; skip the others. No outside knowledge or opinions.');
+  L.push('- For a complete answer, also check the FULL TEXT link below: it has every finding, including any this search missed.');
   L.push("- Group them under short headings in the language of the user's question.");
   L.push('- One line per finding: “short exact quote copied from TEXT” (BOOK SHORT, p.PDF PAGE) → ID   (full 36-character ID; never invent IDs or pages)');
-  L.push('- If nothing below answers the question, say that the archive has no finding on it.');
+  L.push('- If neither this page nor the full text answers the question, say that the archive has no finding on it.');
   L.push('- The reader pastes the IDs into the site\'s “Find by ID” box to open each finding.');
   L.push('MATCH explains why a finding is listed; STRENGTH strong = clearly about the question, medium = probably related, weak = only shares some words.');
   L.push('');
   L.push(`SEARCHED: all ${scope ? idx.docs.filter((d) => d.book_id === scope.id).length : idx.docs.length} findings in ${scope ? `the book “${scope.title}”` : `${idx.books.length} public books`} (word forms, spelling variants, topics in Bengali and English, meaning).`);
+  L.push(`FULL TEXT OF EVERY FINDING (to check nothing is missed): ${site}/ai/fulltext.txt${scope ? `?book=${encodeURIComponent(scope.alias)}` : ''}`);
   if (understood.length) L.push(`UNDERSTOOD AS: ${understood.map((u) => `${u.concept}${u.via === 'described' ? ' (from your description)' : ''}`).join('; ')}`);
   if (!strong) L.push('NO STRONG MATCH: none of the findings is clearly about this question. Tell the user the archive has no finding on it (the few weak matches below only share some words).');
   L.push(`MATCHES: ${total} finding${total === 1 ? '' : 's'}${total ? ` in ${nBooks} book${nBooks === 1 ? '' : 's'}` : ''}. ${slice.length ? `Showing ${(page - 1) * per + 1}–${(page - 1) * per + slice.length}${pages > 1 ? ` (page ${page} of ${pages})` : ''}.` : ''}`);
@@ -173,6 +175,44 @@ export async function catalogText(site, p) {
 }
 
 // ---------------------------------------------------------------------------
+// /ai/fulltext.txt — the FULL TEXT of every finding of every public book in ONE file (?book=<key> for one book).
+// Fallback for assistants that cannot follow chained parts: read once, then pick every matching finding.
+// ---------------------------------------------------------------------------
+export async function fulltextText(site, p) {
+  const idx = await corpusIndex(site);
+  let books = idx.books;
+  if (p.book) {
+    const k = decodeURIComponent(String(p.book));
+    books = idx.books.filter((b) => b.slug === k || b.alias === k || b.id === k);
+    if (!books.length) throw new HttpError(404, `No public book "${k}".`);
+  }
+  // short books first, the longest last: a reader whose browser cuts long pages still sees most books whole
+  const groups = books.map((b) => ({ b, ds: idx.docs.filter((d) => d.book_id === b.id) })).filter((g) => g.ds.length)
+    .sort((x, y) => x.ds.reduce((n, d) => n + d.text.length, 0) - y.ds.reduce((n, d) => n + d.text.length, 0));
+  const total = groups.reduce((n, g) => n + g.ds.length, 0);
+  const endLine = `END OF FULL TEXT — ${total} findings, nothing omitted.`;
+  const L = [];
+  L.push(`SIRĀJAN MUNĪRĀ — FULL TEXT OF ${p.book ? `THE BOOK “${books[0].title}”` : 'ALL FINDINGS'} (${total} findings in ${groups.length} book${groups.length === 1 ? '' : 's'}; complete in this one file)`);
+  L.push(`CHECK: the last line of this file is “${endLine}” If you cannot see that line, your copy was cut short: ${p.book ? `read ${site}/book/${groups[0]?.b.alias}/full.txt instead` : 'read the per-book files listed under CONTENTS instead (each is complete)'}.`);
+  L.push('Every finding has: ID, BOOK SHORT, PDF PAGE (page of the original book\'s PDF), TITLE and TEXT.');
+  L.push('To answer a question: list EVERY finding whose meaning matches (not only exact words); one line each:');
+  L.push('  “short exact quote copied from TEXT” (BOOK SHORT, p.PDF PAGE) → ID');
+  L.push(`Ranked search for one question: ${site}/ai/ask/<question>`);
+  if (!p.book) {
+    L.push('', 'CONTENTS (in the order below):');
+    groups.forEach((g, i) => L.push(`  ${i + 1}. ${g.b.title} — BOOK SHORT: ${g.b.short} — ${g.ds.length} finding${g.ds.length === 1 ? '' : 's'} — whole book alone: ${site}/book/${g.b.alias}/full.txt`));
+  }
+  for (const { b, ds } of groups) {
+    L.push('', '#'.repeat(64), `BOOK: ${b.title}${b.author ? ` — ${b.author}` : ''}`, `BOOK SHORT: ${b.short}    KEY: ${b.alias}    FINDINGS: ${ds.length}`, '#'.repeat(64));
+    ds.forEach((d, i) => {
+      L.push('', `[${b.short} ${i + 1}] ${d.title}`, `ID: ${d.id}    PDF PAGE: ${pageLabel(d.page)}`, 'TEXT:', d.text || '(no text below the title)');
+    });
+  }
+  L.push('', endLine);
+  return L.join('\n') + '\n';
+}
+
+// ---------------------------------------------------------------------------
 // /ai.txt — the short guide an assistant can be pointed at
 // ---------------------------------------------------------------------------
 export function aiGuide(site) {
@@ -190,6 +230,7 @@ export function aiGuide(site) {
     'ANSWER FORMAT: only what the findings say; one line per finding: “exact short quote” (book short, p.PDF page) → full ID.',
     '',
     'MORE:',
+    `  ${site}/ai/fulltext.txt — FULL TEXT of every finding of every book in one file (?book=<key> for one book)`,
     `  ${site}/ai/catalog.txt — every finding (ID | page | title), in parts`,
     `  ${site}/f/<ID>.txt — one finding, full text`,
     `  ${site}/llms.txt — full index for agents that read many files (books, collections, Q&A)`,

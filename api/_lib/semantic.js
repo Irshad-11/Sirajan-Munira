@@ -146,7 +146,10 @@ function matchTerms(idx, t) {
     for (const e of ONE_LETTER) { const v = t + e; if (idx.post.has(v) && !out.has(v)) out.set(v, 0.95); }
     for (const e of ONE_LETTER) if (t.endsWith(e) && cp(t) >= 4) { const v = t.slice(0, -e.length); if (idx.post.has(v) && !out.has(v)) out.set(v, 0.95); }
   }
-  if (cp(t) >= 4) for (const v of idx.vocab) if (v !== t && v.startsWith(t) && cp(v) - cp(t) <= 2) out.set(v, Math.max(out.get(v) || 0, 0.8)); // মুসা ≠ মুসাফির, গ্রহ ≠ গ্রহণ
+  // a longer word that only starts with the query (remainder begins with a consonant) is another word: মুসা ≠ মুসাফি(র)
+  if (cp(t) >= 4) for (const v of idx.vocab) if (v !== t && v.startsWith(t) && cp(v) - cp(t) <= 2 && !/^[\u0995-\u09B9\u09DC-\u09DF]/.test(v.slice(t.length))) out.set(v, Math.max(out.get(v) || 0, 0.8)); // মুসা ≠ মুসাফির, গ্রহ ≠ গ্রহণ
+  // verbal nouns ending in -া reach the verb forms: ভালোবাসা → ভালোবাসি / ভালোবাসো / ভালোবাসবে
+  if (cp(t) >= 6 && t.endsWith('া')) { const r = t.slice(0, -1); for (const v of idx.vocab) if (v !== t && v.startsWith(r) && cp(v) - cp(r) <= 2 && !out.has(v)) out.set(v, 0.85); }
   if (cp(t) >= 5 && out.size < 3) {
     const g = trigrams(t); const seen = new Map();
     g.forEach((x) => (idx.tri.get(x) || []).forEach((v) => seen.set(v, (seen.get(v) || 0) + 1)));
@@ -174,7 +177,11 @@ export function rank(idx, q, { mode = 'auto', bookId = null } = {}) {
   // what kind of evidence a concept hit is: a specific topic/event, a person (strong only if no event was asked),
   // or general vocabulary / an English→Bengali word bridge (counts like a matched word, never as a topic)
   const kind = (c) => (GENERAL.has(c.id) || c.id.startsWith('w-') ? 'word' : PERSONS.has(c.id) ? 'person' : 'topic');
-  const eventAsked = concepts.some((h) => kind(h.c) === 'topic');
+  const eventAsked = concepts.some((h) => !h.related && kind(h.c) === 'topic');
+  // the question's own words that are not part of a named topic (e.g. "love" in "love for the Ahl al-Bayt"):
+  // a finding reached only through a RELATED person (Ali, Fatima, …) counts as on-topic only if it also has one of them
+  const fixedToks = new Set(concepts.filter((h) => !h.related && !h.c.id.startsWith('w-')).flatMap((h) => h.named.flatMap((t) => t.toks)));
+  const qualifiers = new Set(qTok.filter((t) => !fixedToks.has(t)));
   const inScope = (d) => !bookId || d.book_id === bookId;
   const state = new Map(); // di → { score, words:Set(query word), found:Set(surface), topic:Set(concept label), topicTitle }
   const st = (di) => { let o = state.get(di); if (!o) state.set(di, (o = { score: 0, words: new Set(), found: new Set(), topic: new Set(), topicTitle: false, phrase: false })); return o; };
@@ -197,6 +204,7 @@ export function rank(idx, q, { mode = 'auto', bookId = null } = {}) {
     const w = 0.9 * h.strength;
     // a word bridge only stands in for a question word when the question used a non-Bengali (English) word for it
     const bridges = h.named.some((t) => /^[a-z0-9 ]+$/.test(t.f));
+    const qBridge = bridges && h.named.some((t) => t.toks.some((x) => qualifiers.has(x))); // e.g. English "love" → ভালোবাসা
     for (const t of h.c.terms) {
       if (t.toks.length === 1) for (const [v, sim] of matchTerms(idx, t.toks[0])) {
         if (sim < 0.9) continue;
@@ -206,7 +214,8 @@ export function rank(idx, q, { mode = 'auto', bookId = null } = {}) {
           const d = idx.docs[di]; if (!inScope(d)) continue;
           const o = st(di); const k = kind(h.c);
           o.score += (k === 'word' ? 0.6 : 1) * w * idf * bm(tf, d); o.found.add(idx.surface.get(v) || t.raw);
-          if (k === 'word') { if (bridges) o.bridge = (o.bridge || 0) + 1; continue; }
+          if (k === 'word') { if (bridges) { o.bridge = (o.bridge || 0) + 1; h.named.forEach((t) => t.toks.forEach((x) => qTok.includes(x) && (o.bw ||= new Set()).add(x))); } if (qBridge) o.qBridge = true; continue; }
+          if (h.related && k === 'person') { (o.rel ||= new Set()).add(h.c.label); continue; }
           o.topic.add(h.c.label);
           if ((k === 'topic' || !eventAsked) && tokens(d.title).includes(v)) o.topicTitle = true;
         }
@@ -215,7 +224,8 @@ export function rank(idx, q, { mode = 'auto', bookId = null } = {}) {
         for (let di = 0; di < idx.docs.length; di++) {
           const d = idx.docs[di]; if (!inScope(d) || !d.ftext.includes(` ${t.f}`)) continue;
           const o = st(di); const k = kind(h.c); o.score += (k === 'word' ? 1.5 : 3) * w; o.found.add(t.raw);
-          if (k === 'word') { if (bridges) o.bridge = (o.bridge || 0) + 1; continue; }
+          if (k === 'word') { if (bridges) { o.bridge = (o.bridge || 0) + 1; h.named.forEach((t) => t.toks.forEach((x) => qTok.includes(x) && (o.bw ||= new Set()).add(x))); } if (qBridge) o.qBridge = true; continue; }
+          if (h.related && k === 'person') { (o.rel ||= new Set()).add(h.c.label); continue; }
           o.topic.add(h.c.label);
           if ((k === 'topic' || !eventAsked) && ` ${fold(d.title)}`.includes(` ${t.f}`)) o.topicTitle = true;
         }
@@ -225,12 +235,21 @@ export function rank(idx, q, { mode = 'auto', bookId = null } = {}) {
   // 3. the whole question as a phrase
   if (fq.length >= 3) for (let di = 0; di < idx.docs.length; di++) {
     const d = idx.docs[di]; if (!inScope(d)) continue;
-    if (d.ftext.includes(` ${fq}`)) { const o = st(di); o.score += d.ftext.includes(` ${fq} `) ? 6 : 4; o.phrase = true; }
+    const at = d.ftext.indexOf(` ${fq}`); if (at < 0) continue;
+    // a word ending may follow (মুসার), but not a longer word (মুসা ≠ মুসাফির)
+    const tail = d.ftext.slice(at + fq.length + 1).split(' ')[0];
+    if (cp(tail) > 2 && !d.ftext.includes(` ${fq} `)) continue;
+    { const o = st(di); o.score += d.ftext.includes(` ${fq} `) ? 6 : 4; o.phrase = true; }
   }
   const main = qTok.length;
+  for (const [di, o] of [...state.entries()]) {
+    if (!o.rel) continue;
+    if (o.qBridge || [...o.words].some((w) => qualifiers.has(w))) o.rel.forEach((l) => o.topic.add(l));
+    else if (!o.topic.size && !o.words.size && !o.phrase && !o.bridge) state.delete(di);
+  }
   let res = [...state.entries()].map(([di, o]) => {
     if (o.topicTitle) o.score *= 1.6; // the finding is ABOUT the topic, not just mentioning it
-    const cover = main ? Math.min(1, (o.words.size + (o.bridge ? 1 : 0)) / main) : 0;
+    const cover = main ? Math.min(1, new Set([...o.words, ...(o.bw || [])]).size / main || (o.bridge ? 1 / main : 0)) : 0;
     const match_type = o.phrase ? 'exact' : main && cover >= 1 ? 'all_words' : o.topic.size ? 'topic' : cover >= 0.6 ? 'most_words' : 'some_words';
     const strength = o.phrase || (main && cover >= 1) || o.topicTitle ? 'strong' : o.topic.size || cover >= 0.6 ? 'medium' : 'weak';
     return { doc: idx.docs[di], score: o.score, match_type, strength, why: [...o.found].slice(0, 8), topics: [...o.topic] };

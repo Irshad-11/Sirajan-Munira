@@ -27,7 +27,7 @@ ${exLine(a)}${b && b !== a ? '\n' + exLine(b) : ''}
 export function fastest(site) {
   return `## FASTEST: one URL per question (no downloads, no code)
 Open ${site}/ai/ask/<question> — plain text with the best-matching findings (full text, book, original PDF page, ID), found by meaning: Bengali or English, a few words or a description of an event, spelling variants included. Percent-encode the question (space = %20). Example: ${site}/ai/ask/${encodeURIComponent('গাদীরে খুম')}  ·  ${site}/ai/ask/${encodeURIComponent('cloak hadith')}
-More results: follow "MORE RESULTS:" at the end. That page already has everything needed to answer (text, page, ID): quote from its TEXT; the static-file method below is only for agents that want to read whole books. All findings as one list: ${site}/ai/catalog.txt. Short guide: ${site}/ai.txt`;
+More results: follow "MORE RESULTS:" at the end. That page already has everything needed to answer (text, page, ID): quote from its TEXT; the static-file method below is only for agents that want to read whole books. Full text of every finding in one file (fallback, nothing omitted): ${site}/ai/fulltext.txt. All findings as one list: ${site}/ai/catalog.txt. Short guide: ${site}/ai.txt`;
 }
 
 export function tiers(site) {

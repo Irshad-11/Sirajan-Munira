@@ -5,7 +5,7 @@ import { AiLogoCycle } from '../../components/AiBits';
 
 /** "Ask AI" text with a slow colourful glare running through the letters (still when reduced motion is preferred). */
 export function AiGlare({ children }: { children: React.ReactNode }) {
-  return <span className="ai-glare" data-text={typeof children === 'string' ? children : undefined}>{children}</span>;
+  return <span className="ai-glare">{children}</span>;
 }
 
 /** The Ask AI action: ChatGPT › Gemini › Claude logos crossfading (same as the AI Integration page and llms.txt menu) + glare text. */

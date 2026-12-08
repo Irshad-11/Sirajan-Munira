@@ -153,7 +153,7 @@ export function buildPrintHtml(book: Book, headings: Heading[]): string {
     ? `<h3>Images</h3><div class="detail-imgs">${book.detail_image_urls.map((u) => `<img src="${escHtml(u)}" alt="" />`).join('')}</div>`
     : '';
   const findings = headings.map((h, i) => `<section class="finding" id="f-${i}">
-      <div class="finding-page"><span>Finding ${i + 1}</span>${h.page_number ? `<span>Original book PDF page ${escHtml(String(h.page_number))}</span>` : '<span>Original PDF page not recorded</span>'}</div>
+      <div class="finding-page"><span>Finding ${i + 1}</span>${h.page_number ? `<span>Original PDF page ${escHtml(String(h.page_number))}</span>` : '<span>Original PDF page not recorded</span>'}</div>
       <div class="finding-content">${nodeToHtml(h.content)}</div>
       <div class="finding-id">ID ${escHtml(h.id)}</div></section>`).join('');
   const logo = `${origin}/icons/logo-sketch.png`;
@@ -202,11 +202,11 @@ figure.doc-img{margin:.6em 0} figure.doc-img img{max-width:100%;height:auto;disp
 .source-list{font-size:9.5pt;list-style:none;padding:0}.source-list li{margin:.35rem 0;padding-left:.9rem;position:relative}.source-list li::before{content:"\\2022";position:absolute;left:0;color:#a4501f}
 .source-list .raw{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:7.5pt;color:#555;word-break:break-all;overflow-wrap:anywhere}.source-list .raw a{color:#555;text-decoration:none}
 .detail-imgs{display:flex;flex-wrap:wrap;gap:.6rem}.detail-imgs img{max-width:48%;height:auto}
-.toc{width:100%;border-collapse:collapse;font-size:9.5pt}.toc th{background:#f5f5f5;padding:.35rem .5rem;text-align:left;border:1px solid #ddd;font-size:7.5pt;text-transform:uppercase;vertical-align:bottom;line-height:1.3}
+.toc{width:100%;border-collapse:collapse;font-size:9.5pt}.toc th{background:#f5f5f5;padding:.35rem .5rem;text-align:left;border:1px solid #ddd;font-size:8.5pt;font-weight:600;color:#444;vertical-align:bottom;line-height:1.3}
 .toc td{padding:.3rem .5rem;border:1px solid #eee;vertical-align:top}.toc-sl{width:6%;text-align:center;color:#999}.toc-pg{width:15%;text-align:center;color:#666}
 .toc th.toc-pg{text-align:center}.toc-note{margin-top:.5rem;font-size:8pt;color:#888}
 .finding{padding:.6cm 0;border-bottom:1px solid #e2e2e2;page-break-inside:avoid}.finding:last-child{border-bottom:none}
-.finding-page{display:flex;justify-content:space-between;gap:1rem;font-size:7.5pt;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.12em;margin-bottom:.3rem}
+.finding-page{display:flex;justify-content:space-between;gap:1rem;font-size:8pt;font-weight:600;color:#8a8a8a;margin-bottom:.3rem}
 .finding-id{margin-top:.35rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:7pt;color:#aaa}
 .finding-content h1{font-size:15pt}.finding-content h2{font-size:13pt}.finding-content h3{font-size:11.5pt}
 .citation{page-break-before:always;padding-top:.8cm;font-size:9pt;color:#555;line-height:1.8}.citation h2{font-size:12pt;color:#1a1a1a;margin-bottom:.5rem}
@@ -223,8 +223,8 @@ figure.doc-img{margin:.6em 0} figure.doc-img img{max-width:100%;height:auto;disp
   <div class="cv-bottom">${headings.length} findings${book.publisher ? ` &middot; ${escHtml(book.publisher)}` : ''}<br/><a href="${escHtml(bookUrl)}">${escHtml(bookUrlShown.replace(/^https?:\/\//, ''))}</a><br/>Printed ${printDate}</div>
 </div>
 <div class="page"><h2>Book details</h2><table class="meta">${metaRows}</table>${sources}${detailImgs}</div>
-<div class="page"><h2>Table of contents</h2><table class="toc"><thead><tr><th class="toc-sl">#</th><th>Finding</th><th class="toc-pg">Original Book PDF Page Number</th><th class="toc-pg">Page in this PDF</th></tr></thead><tbody>${tocRows}</tbody></table>
-<p class="toc-note">&ldquo;Original Book PDF Page Number&rdquo; is the page of the original book&rsquo;s PDF (see Sources). &ldquo;Page in this PDF&rdquo; is the page of this printout, shown at the bottom of every page.</p></div>
+<div class="page"><h2>Table of contents</h2><table class="toc"><thead><tr><th class="toc-sl">#</th><th>Finding</th><th class="toc-pg">Original PDF page</th><th class="toc-pg">This PDF page</th></tr></thead><tbody>${tocRows}</tbody></table>
+<p class="toc-note"><b>Original PDF page</b>: page in the original book&rsquo;s PDF (see Sources). <b>This PDF page</b>: page of this printout, shown at the bottom of each page.</p></div>
 <div class="findings">${findings}</div>
 <div class="citation"><h2>About these findings</h2>
 <p>Findings selected from <strong>${title}</strong>${book.author ? ` by ${escHtml(book.author)}` : ''} and translated into Bengali by <strong>${FINDINGS_AUTHOR}</strong>, the author of the findings.</p>

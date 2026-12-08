@@ -7,7 +7,7 @@ import {
   renderLlms, renderOpenApi, qualityReport, exampleFindings, searchFindings, verifyText,
 } from './_lib/core.js';
 import * as docs from './_lib/docs.js';
-import { askText, catalogText, aiGuide, searchJson } from './_lib/ask.js';
+import { askText, catalogText, aiGuide, searchJson, fulltextText } from './_lib/ask.js';
 import { renderBookMd, renderBookMeta, bulkZip, loadQna, qnaIndexTsv, qnaQuestionTxt, qnaFullTxt, qnaThread, qnaThreadTxt, qnaThreadMd, qnaAiGuide } from './_lib/extra.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': '*' };
@@ -106,6 +106,7 @@ export default async function handler(req, res) {
       case 'search-legacy': return send(req, res, 200, JSON.stringify(await searchFindings(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=60' });
       case 'ask': return send(req, res, 200, await askText(site, p), TEXT, { 'Cache-Control': 'public, max-age=0, s-maxage=120, stale-while-revalidate=600' });
       case 'catalog': return out(await catalogText(site, p));
+      case 'fulltext': return out(await fulltextText(site, p));
       case 'ai-guide': return out(aiGuide(site));
       case 'verify': return send(req, res, 200, JSON.stringify(await verifyText(site, p), null, 1), JSONT, { 'Cache-Control': 'public, s-maxage=60' });
       default: throw new HttpError(404, 'Unknown AI route.');

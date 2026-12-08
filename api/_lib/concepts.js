@@ -22,7 +22,7 @@ export const CONCEPTS = [
   { id: 'hasan', label: 'ইমাম হাসান', terms: ['হাসান', 'hasan', 'hassan', 'imam hasan'], cues: [] },
   { id: 'husayn', label: 'ইমাম হুসাইন', terms: ['হুসাইন', 'হোসেন', 'হুসেইন', 'husayn', 'hussain', 'husain', 'hussein', 'imam husayn'], cues: [] },
   { id: 'ali', label: 'আলী (রা.)', terms: ['আলী', 'আলি', 'হযরত আলী', 'আলী ইবনে আবু তালিব', 'ali', 'imam ali', 'ali ibn abi talib'], cues: ['আবু তালিবের ছেলে', 'আমীরুল মুমিনীন', 'হায়দার', 'murtaza', 'haidar'] },
-  { id: 'ahlulbayt', label: 'আহলে বাইত (নবী পরিবার)', terms: ['আহলে বাইত', 'আহলুল বাইত', 'আহলেবাইত', 'নবী পরিবার', 'নবীর পরিবার', 'রাসূলের পরিবার', 'আলে মুহাম্মদ', 'ahl al-bayt', 'ahlul bayt', 'ahlulbayt', 'household of the prophet', 'family of the prophet'], cues: ['পরিবার', 'বংশধর', 'ইতরাত', 'family', 'progeny', 'itrah'] },
+  { id: 'ahlulbayt', related: ['mawadda', 'ali', 'fatima', 'hasanayn', 'hasan', 'husayn'], label: 'আহলে বাইত (নবী পরিবার)', terms: ['আহলে বাইত', 'আহলুল বাইত', 'আহলেবাইত', 'নবী পরিবার', 'নবীর পরিবার', 'রাসূলের পরিবার', 'আলে মুহাম্মদ', 'ahl al-bayt', 'ahlul bayt', 'ahlulbayt', 'household of the prophet', 'family of the prophet'], cues: ['পরিবার', 'বংশধর', 'ইতরাত', 'family', 'progeny', 'itrah'] },
   { id: 'mawadda', label: 'নিকটাত্মীয়দের ভালোবাসা (শূরা ২৩)', terms: ['মাওয়াদ্দাত', 'মাওয়াদ্দা', 'কুরবা', 'আয়াতে মাওয়াদ্দাত', 'শূরা ২৩', 'mawadda', 'mawaddah', 'qurba', 'love of kin'], cues: ['নিকটাত্মীয়', 'প্রতিদান চাই না', 'ভালোবাসা ছাড়া', 'relatives', 'no reward'] },
   { id: 'wilayah', label: 'বেলায়েতের আয়াত (রুকু অবস্থায় দান)', terms: ['বেলায়েত', 'বিলায়াত', 'ওয়ালী', 'আয়াতে বেলায়েত', 'মায়িদা ৫৫', 'wilayah', 'wilayat', 'wali', 'maida 55'], cues: ['রুকু অবস্থায়', 'আংটি', 'ভিক্ষুক', 'যাকাত দেয়', 'অভিভাবক', 'ring', 'bowing', 'beggar', 'guardian'] },
   { id: 'tabligh', related: ['ghadir'], label: 'তাবলীগের আয়াত (মায়িদা ৬৭)', terms: ['তাবলীগ', 'আয়াতে তাবলীগ', 'মায়িদা ৬৭', 'tabligh', 'balligh', 'maida 67'], cues: ['পৌঁছে দিন', 'যা নাযিল হয়েছে', 'proclaim', 'convey'] },
@@ -54,7 +54,7 @@ export const CONCEPTS = [
   // ---- English ↔ Bengali bridge for common words (so English questions reach Bengali text) ----
   ...[
     ['kill', 'killed', 'killing', 'murder', 'murdered', 'slain', 'হত্যা', 'খুন', 'নিহত'], ['martyr', 'martyrs', 'martyrdom', 'শহীদ', 'শাহাদাত'], ['cry', 'cried', 'weep', 'wept', 'tears', 'কান্না', 'কাঁদলেন', 'কাঁদতে'],
-    ['love', 'loved', 'loves', 'ভালোবাসা', 'ভালোবাসে', 'মহব্বত'], ['hate', 'hatred', 'enmity', 'ঘৃণা', 'বিদ্বেষ', 'শত্রুতা'], ['daughter', 'কন্যা', 'মেয়ে'], ['son', 'sons', 'ছেলে', 'পুত্র', 'সন্তান'],
+    ['love', 'loved', 'loves', 'ভালোবাসা', 'ভালোবাসে', 'ভালোবাসি', 'ভালোবাসো', 'ভালোবাসবে', 'ভালোবাসেন', 'মহব্বত'], ['hate', 'hatred', 'enmity', 'ঘৃণা', 'বিদ্বেষ', 'শত্রুতা'], ['daughter', 'কন্যা', 'মেয়ে'], ['son', 'sons', 'ছেলে', 'পুত্র', 'সন্তান'],
     ['wife', 'স্ত্রী'], ['grandson', 'grandsons', 'নাতি'], ['family', 'পরিবার'], ['verse', 'verses', 'ayah', 'আয়াত'], ['revealed', 'revelation', 'নাযিল', 'অবতীর্ণ', 'ওহী'],
     ['war', 'battle', 'fight', 'যুদ্ধ', 'লড়াই'], ['flag', 'banner', 'পতাকা'], ['door', 'gate', 'দরজা'], ['city', 'নগরী', 'শহর'], ['water', 'পানি'], ['river', 'নদী'],
     ['inheritance', 'inherit', 'উত্তরাধিকার', 'মিরাস'], ['garden', 'orchard', 'বাগান'], ['treaty', 'peace', 'সন্ধি', 'শান্তি'], ['ring', 'আংটি'], ['beggar', 'ভিক্ষুক'],

@@ -38,3 +38,12 @@ Bengali URL encoding: llms.txt, SKILL.md and SEARCH.md now state the UTF-8 perce
 | 11 | Production preview (`vite preview`): /ai/ask, robots.txt, crawler user-agent → plain text | PASS |
 
 Not testable here: Supabase CLI dumps and `restore-local.sh` need Docker (not available in the sandbox); real Gemini embeddings (mocked).
+
+## v11.26.35 — follow-up round
+
+Verified by three independent agents plus own checks (screenshots in the working environment, not shipped):
+- Book page Sources: label link + copy icon only; clipboard receives the exact URL; no raw URL on the page; 0 horizontal overflow at 390 px.
+- Print: cover, Book details with label + raw URL, TOC headers "Original PDF page" / "This PDF page"; "This PDF page" matched the real page for all 10 + 42 findings (0 mismatches).
+- Ask AI glare: base colour in ~75 % of frames, one accent → blue → violet sweep every 5 s; contrast ≥ 4.5:1 for all stops in light theme after darkening the blue stop.
+- Search with AI prompt (ChatGPT, Gemini): search link → full text → per-book files; every link 200 text/plain; full text complete (75/75 findings, no hidden book); answers built only from these links were complete and every ID resolved.
+- Popover at 1366×900, 1366×768, 1920×1080: fully inside the window, last link reachable.

@@ -44,14 +44,22 @@ function Popover({ anchor, onClose, children, label }: { anchor: React.RefObject
       const w = Math.min(400, window.innerWidth - 16);
       const h = ref.current?.offsetHeight || 420;
       const left = Math.max(8, Math.min(a.left, window.innerWidth - w - 8));
+      const vh = window.innerHeight;
       const below = a.bottom + 8;
-      const top = below + h > window.innerHeight && a.top - h - 8 > 8 ? a.top - h - 8 : below;
-      setStyle({ position: 'fixed', top, left, width: w, maxHeight: window.innerHeight - 16 });
+      const above = a.top - 8;
+      let top: number; let maxHeight: number;
+      if (below + h <= vh - 8) { top = below; maxHeight = vh - below - 8; }            // fits below
+      else if (above - h >= 8) { top = above - h; maxHeight = above - 8; }            // fits above
+      else { top = Math.max(8, Math.min(below, vh - Math.min(h, vh - 16) - 8)); maxHeight = vh - top - 8; } // slide up and scroll inside
+      setStyle({ position: 'fixed', top, left, width: w, maxHeight, overflowY: 'auto' });
     };
     place();
+    // re-place when the content grows (switching the AI target, the prompt preview…)
+    const ro = typeof ResizeObserver !== 'undefined' && ref.current ? new ResizeObserver(() => place()) : null;
+    if (ro && ref.current) ro.observe(ref.current);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
-    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
+    return () => { ro?.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
   }, [anchor]);
 
   useEffect(() => {
@@ -187,7 +195,7 @@ export function AskAiTool({ initial = '', books = [], compact = false }: { initi
   useEffect(() => setCopied(false), [q, book]);
   const origin = siteOrigin();
   const bk = books.find((b) => b.slug === book);
-  const prompt = askPrompt({ q, target, origin, bookSlug: bk?.slug, bookTitle: bk?.title });
+  const prompt = askPrompt({ q, target, origin, bookSlug: bk?.slug, bookTitle: bk?.title, books });
   const link = q.trim() ? askUrl(q, origin, { book: bk?.slug }) : '';
   const app = GENAI_APPS.find((a) => a.id === target);
   return (
@@ -213,7 +221,8 @@ export function AskAiTool({ initial = '', books = [], compact = false }: { initi
       <div className="ask-actions">
         <button type="button" className="ai-copy" disabled={!q.trim()} onClick={async () => setCopied(await copyToClipboard(prompt))}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied — paste it into your AI' : 'Copy prompt'}</button>
         {app && q.trim() && <a className="ai-app" href={app.open(prompt)} target="_blank" rel="noopener noreferrer" style={{ ['--c' as any]: app.color }}><AppLogo id={app.id} /> Open {app.name}{!app.prefill || app.open(prompt) === app.plain ? ' (then paste)' : ''} <ExternalLink size={11} /></a>}
-        {link && <a className="ask-preview" href={link} target="_blank" rel="noopener noreferrer"><FileText size={13} /> See the page the AI reads</a>}
+        {link && <a className="ask-preview" href={link} target="_blank" rel="noopener noreferrer"><FileText size={13} /> Search page</a>}
+        {link && <a className="ask-preview" href={bk ? `${origin}/book/${encodeURIComponent(bk.slug)}/full.txt` : `${origin}/ai/fulltext.txt`} target="_blank" rel="noopener noreferrer"><FileText size={13} /> Full text</a>}
       </div>
       <p className="ai-fine">{AI_TARGETS.find((t) => t.id === target)?.hint} The answer lists finding IDs — paste them into <b>Search → Find by ID</b> to open each one.</p>
     </div>
@@ -252,7 +261,7 @@ export function HighAccuracySearch({ query, books, variant = 'inline' }: { query
       {open && (
         <Popover anchor={btn} onClose={() => setOpen(false)} label="Search with High Accuracy">
           <h3 className="ai-pop-h"><Sparkles size={15} /> Ask an AI to search every book</h3>
-          <p className="ai-pop-p">The AI reads a page that already lists the findings matching your question by <b>meaning</b> (word forms, spellings, related topics), with full text, PDF pages and IDs — it works in ChatGPT and Gemini too, no downloads.</p>
+          <p className="ai-pop-p">The prompt holds two kinds of links: first a <b>search</b> page with the findings that match your question by meaning, then the <b>full text</b> of every finding of every book, so the AI can read everything once and give you all the matches. Works in ChatGPT and Gemini too — no downloads.</p>
           <AskAiTool initial={query} books={books} compact />
           <details className="ai-more">
           <summary>More options &amp; raw files</summary>

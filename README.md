@@ -86,6 +86,7 @@ Deploy on Vercel as usual. `vercel.json` rewrites the AI URLs to one serverless 
 | URL | What |
 |---|---|
 | `/ai/ask/<question>` | **One link per question** (v11): best findings by meaning, full text, page, ID — plain text for ChatGPT, Gemini, Claude |
+| `/ai/fulltext.txt` | Full text of every finding of every book in one file (`?book=<key>` for one book) |
 | `/ai/catalog.txt`, `/ai.txt` | Every finding in one list · short guide for assistants |
 | `/llms.txt` | Index of books + collections for AI agents |
 | `/ai-integration` | Human guide, prompt generator |

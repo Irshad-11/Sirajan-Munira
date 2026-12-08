@@ -252,7 +252,7 @@ export function chunkItems(items, maxBytes = PART_BYTES, reserve = 700) {
 const metaHead = (model, site, extra = []) => {
   const b = model.book, u = bookUrls(site, b.slug, b.alias);
   return [
-    'TYPE: findings', `BOOK: ${b.title}`, b.author ? `AUTHOR: ${b.author}` : null, `BOOK-KEY: ${b.alias}`, `BOOK-ID: ${b.id}`, 'LANGUAGE: bn',
+    'TYPE: findings', `BOOK: ${b.title}`, `BOOK SHORT: ${shortOf(b.title)}`, b.author ? `AUTHOR: ${b.author}` : null, `BOOK-KEY: ${b.alias}`, `BOOK-ID: ${b.id}`, 'LANGUAGE: bn',
     `WEBSITE: ${u.website}`, `ORIGINAL SOURCE PDF: ${b.original_source_pdf_url || 'not available'}`,
     ...b.source_links.filter((l) => l.url !== b.original_source_pdf_url).map((l) => `SOURCE LINK: ${l.label} — ${l.url}`),
     `CONTENT VERSION: ${model.version.content_version} (updated ${model.version.last_updated || 'unknown'})`,

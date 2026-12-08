@@ -29,7 +29,8 @@ export interface Segment { text: string; hit: boolean; }
 export function highlightSegments(text: string, terms: string[]): Segment[] {
   const clean = terms.filter(Boolean);
   if (!text || !clean.length) return [{ text: text || '', hit: false }];
-  const re = new RegExp(`(${clean.map(escapeRegExp).join('|')})`, 'giu');
+  // swallow trailing vowel signs / marks so a Bengali letter is never split (গাদীর|ে would show a dotted circle)
+  const re = new RegExp(`((?:${clean.map(escapeRegExp).join('|')})\\p{M}*)`, 'giu');
   const out: Segment[] = [];
   let last = 0;
   for (const m of text.matchAll(re)) {

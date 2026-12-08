@@ -552,7 +552,7 @@ b.mq-unans{font-weight:600}
 .mq-a.is-pinned{border-left:0;padding-left:0}
 .mq-a.is-pinned>.mq-ah{box-shadow:-10px 0 0 -8px var(--accent)}
 .mq-qh.is-pinned{border-left:0;padding-left:0}
-.mq-qh.is-pinned h1{box-shadow:-12px 0 0 -10px var(--accent)}
+.mq-qh.is-pinned h1{box-shadow:-12px 0 0 -10px var(--accent);padding-left:6px}
 .mq-row.is-pinned>a{border-left:0;padding-left:0;box-shadow:-10px 0 0 -8px var(--accent)}
 .mq-notes__list>li.is-pinned{border-left:0;padding-left:0;box-shadow:-10px 0 0 -8px var(--accent)}
 /* deep-link / jump target */
