@@ -1,0 +1,8 @@
+.env
+.venv/
+venv/
+bin/
+storage_data/
+logs/
+postgrest.conf
+__pycache__/

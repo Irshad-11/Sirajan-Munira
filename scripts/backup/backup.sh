@@ -57,7 +57,8 @@ fi
 # ---- 3. plain pg_dump of the whole database (works without Docker; restore-plain-postgres.sh) ----
 if [ "$DUMP_MAJOR" -ge "$SERVER_MAJOR" ]; then
   log "pg_dump: whole database (custom format)…"
-  pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --no-privileges --file "$OUT/db/full.dump"
+  # privileges are kept (who may read/call what): the local backend (backend/manage.py init-db) restores them exactly
+  pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner --file "$OUT/db/full.dump"
   pg_dump "$SUPABASE_DB_URL" --schema-only --no-owner --no-privileges --schema=public --file "$OUT/db/public-schema.sql"
   ok "full.dump, public-schema.sql"
 else

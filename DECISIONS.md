@@ -190,3 +190,23 @@ Format: **Chosen** / Rejected / Why. (Options were compared by an independent re
 - **Search page wording:** `/ai/ask` calls its list "ranked matches" and points to the full text for completeness, so it no longer contradicts the prompt. Prompts ask for up to 20 matches on one page (`?limit=20`).
 - **Search recall:** a question about the Ahl al-Bayt with another word (e.g. love) also reaches findings about Ali, Fatima, Hasan, Husayn and the Shura 23 verse that contain that word; verbal nouns reach verb forms (ভালোবাসা → ভালোবাসি/ভালোবাসবে); English questions count each bridged word; a longer word that only starts with the query no longer matches (মুসা ≠ মুসাফির, also in phrase matching).
 - **UI:** the AI popover stays inside the window on desktop (scrolls inside, re-places when its content grows); search highlights never split a Bengali letter; copy icon and prompt links have larger tap targets; pinned-question bar no longer touches the title; printed finding labels in normal case.
+
+## Round v11.26.36: local backend without Supabase (`backend/`)
+
+- **Approach:** PostgREST (the program Supabase uses for `/rest/v1`) plus a FastAPI gateway on one address that answers the Supabase paths (`/rest/v1`, `/auth/v1`, `/storage/v1`, `/functions/v1`). supabase-js and the site run unchanged; only `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` differ. No Docker, no nginx. PostgREST v12.2.3 is downloaded by `run.py` on first start (checksum-verified).
+- **Switch:** `npm run dev` uses Supabase (`.env`/`.env.local`); `npm run dev:local` uses Vite mode `localbackend`, which reads `.env.localbackend.local`, written by `manage.py setup`. The footer shows "Local backend" in that mode.
+- **Auth:** uses Supabase's own tables (`auth.users`, `auth.sessions`, `auth.refresh_tokens`), so passwords (bcrypt) and the login-security feature (sessions, remote logout, 3-day limit, `sm_access_token_hook`) work unchanged. JWT claims match Supabase's (role, sub, session_id …). Refresh tokens rotate, with Supabase's 10-second reuse window.
+- **Storage:** files on disk (`backend/storage_data/<bucket>/…`). Public buckets read at the same URL shape. Writes need an admin whose session passes `sm_session_ok()`, or the service key. `storage.objects` is kept in step when present.
+- **Import:** `manage.py init-db --from-backup` restores `db/full.dump`, switches off Supabase-only event triggers, adds the Supabase compatibility objects, copies the files (checksums) and rewrites stored file links. **Backups now keep privileges** (`backup.sh` dropped `--no-privileges`), so an import gets Supabase's exact grants. An older backup gets Supabase's defaults plus the repository's GRANT/REVOKEs, and the semantic-index writer functions are closed to visitors.
+- **`--fresh`:** the repository's SQL lacks parts of the live database (`20260924_search_pagination.sql` is empty: `headings.title_text/search_text`, `categories.visibility`, `site_settings`, `sm_keyword_search`, stats/counter RPCs). `backend/sql/fresh_extras.sql` recreates them, for fresh databases only.
+- **Verified:** 29/29 supabase-js checks on a fresh and on an imported database (with and without privileges); a crawl of all public and admin pages had 0 backend errors; screenshots of login security, backup page and search on the local backend.
+- Version v11.26.36 (package 1.1.2), service worker cache `sm-v6`.
+- **Hardening after an independent clean-room test:**
+  - Each database gets its own PostgREST login role (`AUTHENTICATOR_ROLE`). Roles are shared by the whole PostgreSQL server, so a second setup used to break the first.
+  - `X-Forwarded-For` is trusted only with `TRUST_PROXY=true`, and IPs are validated (junk caused a 500).
+  - `apikey` is required on every API path except public file links, as on Supabase. Only Bearer tokens are passed on, and the key never reaches PostgREST's query string.
+  - At most 10 wrong passwords per 5 minutes per address and per email. Unknown emails take the same time as known ones.
+  - The session row is created only after every check passed. A reused refresh token (outside the 10-second window) deletes the whole token family.
+  - Email change through the API is refused; the owner uses `manage.py set-email`.
+  - The DB pool checks connections, so a re-import while running recovers by itself.
+  - `--force` keeps old files in `storage_data.old-*`. `check` flags missing site parts (`add-missing`).

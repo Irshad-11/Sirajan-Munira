@@ -357,6 +357,13 @@ npx supabase functions deploy embed-index --no-verify-jwt
 npx supabase secrets set GEMINI_API_KEY=<from backup.env>`}</Code></li>
           <li><h3>Point the website at it</h3><p>On Vercel → Settings → Environment Variables, change <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then redeploy. Admin email and password stay the same; everyone else notices nothing.</p></li>
         </ol>
+        <h3 className="bk-alt">Or: without Supabase and without Docker — the <code>backend/</code> folder</h3>
+        <p>The project includes a Supabase-compatible backend (FastAPI + PostgREST, the program Supabase itself uses) for any Ubuntu machine with PostgreSQL 17. It imports a backup folder as it is — data, admin logins with their passwords, login-security history, files — and answers at the same addresses (<code>/rest/v1</code>, <code>/auth/v1</code>, <code>/storage/v1</code>, <code>/functions/v1</code>), so the site needs only a different URL and key. Full steps: <code>backend/README.md</code>.</p>
+        <Code label="dr-local">{`cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+python manage.py setup
+python manage.py init-db --from-backup ~/sirajan-backups/<date>
+python run.py                         # API on http://127.0.0.1:8000
+cd .. && npm run dev:local            # the site on the local backend ("Local backend" in the footer)`}</Code>
       </section>
 
       <section className="adm-card" id="bk-check">

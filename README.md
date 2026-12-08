@@ -2,12 +2,72 @@
 
 An imprint of Safeenah — a book-annotation and knowledge-archiving platform.
 
-## Setup
+> **Local backend: fully supported.** The site runs on Supabase (default) **or** on your own machine with the
+> Supabase-compatible backend in `backend/` (FastAPI + PostgREST + PostgreSQL 17, no Docker). Same code, same data,
+> same admin logins: `npm run dev` → Supabase, `npm run dev:local` → local backend ("Local backend" shows in the footer).
+
+## Run on your own machine (Ubuntu, no Docker)
+
+Three steps: **1. take a backup of Supabase → 2. start the backend → 3. start the website.**
+
+### Once: install the tools
+
+```bash
+sudo apt update
+sudo apt install -y curl git ca-certificates gnupg python3-venv postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y          # PostgreSQL's own apt repository
+sudo apt install -y postgresql-17 postgresql-client-17 postgresql-17-pgvector
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs
+pg_lsclusters                                                             # note the port of version 17 (5432 or 5433)
+sudo -u postgres createuser -p 5433 -s "$USER"                            # your database user; use the port from above
+```
+
+### 1. Backup from Supabase
+
+```bash
+cd ~/sirajan-munira-ai
+npm ci                                                                    # JavaScript packages (once per checkout)
+cp scripts/backup/backup.env.example scripts/backup/backup.env && chmod 600 scripts/backup/backup.env
+nano scripts/backup/backup.env                                            # project URL, keys, DB password, Session-pooler URI
+set -a; source scripts/backup/backup.env; set +a
+psql "$SUPABASE_DB_URL" -c "select version();"                            # connection check
+PATH=/usr/lib/postgresql/17/bin:$PATH bash scripts/backup/backup.sh       # → ~/sirajan-backups/<date_time>/
+```
+`SUPABASE_DB_URL` must be the **Session pooler** URI (`postgres.<ref>@aws-…pooler.supabase.com:5432`); the direct
+`db.<ref>.supabase.co` address needs IPv6. Details: `scripts/backup/README.md`.
+
+### 2. Start the backend
+
+```bash
+cd ~/sirajan-munira-ai/backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py setup                                                    # once: secrets, keys, site env file
+python manage.py init-db --from-backup ~/sirajan-backups/<date_time>      # database + files + login users
+python manage.py check
+python run.py                                                             # API on http://127.0.0.1:8000 (Ctrl+C stops)
+```
+Next time only: `cd ~/sirajan-munira-ai/backend && source .venv/bin/activate && python run.py`.
+
+### 3. Start the website (second terminal)
+
+```bash
+cd ~/sirajan-munira-ai
+npm run dev:local                                                         # http://localhost:5173 on the local backend
+```
+Log in with your usual admin email and password. Back to Supabase: `npm run dev`.
+
+Optional self-test (29 checks with the same client library the site uses):
+`node backend/tests/compat_check.mjs you@example.com 'password'`. Full guide in Bengali, all commands and
+troubleshooting: **`backend/README.md`**.
+
+## Setup (Supabase)
 
 ```
-unzip sirajan-munira.zip
-cd sirajan-munira
-npm install
+unzip sirajan-munira-ai.zip
+cd sirajan-munira-ai
+npm ci
 npm run dev
 ```
 
@@ -54,6 +114,8 @@ rather than split into many tiny ones (see `src/lib`, `src/components`,
 - `src/pages/*` — one file per major site section (Bookshelf, BookPage,
   Collections, Drafts, Search, Analytics, Landing, static pages)
 - `supabase/schema.sql` — full schema, RLS policies, storage bucket, demo data
+- `scripts/backup/` — full Supabase backup to Ubuntu (database, logins, files, secrets)
+- `backend/` — Supabase-compatible local backend (FastAPI + PostgREST); see `backend/README.md`
 
 ## Backup (v11)
 

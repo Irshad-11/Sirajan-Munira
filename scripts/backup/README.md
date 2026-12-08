@@ -64,6 +64,12 @@ password. Supabase Studio (table browser) opens at http://127.0.0.1:54323 and ps
 No Docker? `bash scripts/backup/restore-plain-postgres.sh ~/sirajan-backups/<date_time>` restores `full.dump`
 into a normal PostgreSQL (`sudo apt install -y postgresql-17`) so you can query every table.
 
+**No Docker, and the website should run on it too?** Use the local backend in `backend/` (FastAPI + PostgREST):
+`python manage.py init-db --from-backup ~/sirajan-backups/<date_time>` imports the whole backup folder,
+then `python run.py` and `npm run dev:local`. Steps: `backend/README.md`.
+`full.dump` keeps privileges (who may read or call what) so that copy matches Supabase exactly; backups made
+before v11.26.36 did not (the import then uses Supabase's defaults).
+
 ## 5. Automate
 
 ```bash

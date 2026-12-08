@@ -450,9 +450,13 @@ function FooterYear() {
         : year
       }
       {lastEdit && <span className="footer-last-edit"> · Last updated {lastEdit}</span>}
+      {LOCAL_BACKEND && <span className="footer-local" title={`Data from the local backend at ${import.meta.env.VITE_SUPABASE_URL} (npm run dev:local)`}> · Local backend</span>}
     </span>
   );
 }
+
+// `npm run dev:local` points the site at backend/ (FastAPI + PostgREST) instead of Supabase
+const LOCAL_BACKEND = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?/i.test(String(import.meta.env.VITE_SUPABASE_URL || ''));
 
 export function SiteFooter() {
   return (
@@ -518,6 +522,7 @@ const FOOTER_CSS = `
 .footer-year-save { font-size: 0.8rem; margin-left: 4px; }
 .footer-year-edit { display: inline-flex; align-items: center; gap: 2px; }
 .footer-last-edit { font-size: 0.72rem; color: var(--muted); }
+.footer-local { font-size: 0.72rem; color: var(--accent); font-weight: 600; }
 .login-lock { display:flex; align-items:flex-start; gap:.35rem; }
 .login-lock svg { flex:none; margin-top:.2rem; }
 .login-hint { margin:.1rem 0 .4rem; font-size:.78rem; color:#b26a00; }

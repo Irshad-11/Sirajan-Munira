@@ -1,8 +1,42 @@
-node_modules
-dist
+# ---- JavaScript / build ----
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# ---- secrets and local settings (never commit) ----
 .env
-.DS_Store
+.env.*
+!.env.example
 *.local
-*.zipscripts/backup/backup.env
-.env.backup-local
+scripts/backup/backup.env
+
+# ---- backups (database dumps, files, secrets copies) ----
 sirajan-backups/
+*.dump
+*.tar.gz
+*.tar.gz.gpg
+*.zip
+
+# ---- local backend (backend/): Python env, downloaded PostgREST, data, logs ----
+backend/.venv/
+backend/venv/
+.venv/
+venv/
+backend/.env
+backend/bin/
+backend/storage_data/
+backend/storage_data.old-*/
+backend/logs/
+backend/postgrest.conf
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---- editors / OS ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.log
